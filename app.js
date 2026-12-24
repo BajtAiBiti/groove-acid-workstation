@@ -350,12 +350,32 @@ function restartLoop() {
   timer = setInterval(tick, ms);
 }
 
+let startingPlayback = false;
 $('playBtn').onclick = async () => {
-  initAudio();
-  if (ctx.state === 'suspended') await ctx.resume();
-  playing = !playing;
-  if (!playing) { step = 0; bar = 0; renderAbac(); }
-  $('playBtn').textContent = playing ? 'Stop' : 'Play';
+  if (startingPlayback) return;
+  if (playing) {
+    playing = false;
+    step = bar = 0;
+    last303Freq = null;
+    restartLoop();
+    $('playBtn').textContent = 'Play';
+    renderAbac();
+    return;
+  }
+
+  startingPlayback = true;
+  try {
+    initAudio();
+    if (ctx.state !== 'running') await ctx.resume();
+    if (ctx.state !== 'running') throw new Error('Audio unavailable');
+  } catch {
+    alert('Audio could not start. Check browser audio access and try again.');
+    return;
+  } finally {
+    startingPlayback = false;
+  }
+  playing = true;
+  $('playBtn').textContent = 'Stop';
   restartLoop();
 };
 $('bpm').oninput = () => { $('bpmVal').textContent = $('bpm').value; restartLoop(); };
