@@ -83,6 +83,7 @@
     const name = prompt('Enter a name for this patch:', defaultName);
     if (!name || !name.trim()) return;
     const cleanName = name.trim();
+    if(window.GrooveVoiceState){try{patches[cleanName]={voiceState:window.GrooveVoiceState.capture()};setPatches(patches,cleanName);}catch{alert('Cannot capture current voice state. Nothing saved.');}return;}
 
     patches[cleanName] = {
       bpm: document.getElementById('bpm').value,
@@ -114,6 +115,7 @@
     if (!name) return;
     const patches = getPatches();
     const p = patches && patches[name];
+    if(p&&Object.hasOwn(p,'voiceState')){if(!window.GrooveVoiceState?.apply(p.voiceState)){sel.value='';alert('Cannot load patch. Current settings unchanged.');}return;}
     if (!validPatch(p)) {
       sel.value = '';
       return alert('Cannot load patch. Current settings unchanged.');

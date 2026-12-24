@@ -28,7 +28,7 @@
         const raw = localStorage.getItem(STORAGE_KEY);
         if (raw) {
           const parsed = JSON.parse(raw);
-          if (Array.isArray(parsed) && parsed.length === 8) seq = parsed;
+          if (Array.isArray(parsed) && parsed.length === 8 && parsed.every(t => TYPES.includes(t))) seq = parsed;
         }
       } catch (e) {}
     }
@@ -64,6 +64,7 @@
     };
 
     window.setAbacBlockType = (idx, val) => {
+      if(!Number.isInteger(idx)||idx<0||idx>=8||!TYPES.includes(val))return;
       seq[idx] = val;
       saveSeq();
       window.renderAbac();
@@ -93,25 +94,7 @@
       }).join('');
     };
 
-    // Hook tick() so Auto ABAC Arrangement uses the custom sequence instead of hardcoded ABAC ABAD
-    const origTick = window.tick;
-    if (typeof origTick === 'function') {
-      window.tick = function () {
-        const abacChk = document.getElementById('autoAbac');
-        if (abacChk && abacChk.checked && typeof step !== 'undefined' && typeof bar !== 'undefined') {
-          const curType = seq[bar % 8] || 'A';
-          // Temporarily map bar index to a canonical bar having that type so app.js applies the exact variation
-          const canonicalIdx = { A: 0, B: 1, C: 3, D: 7 }[curType] ?? 0;
-          const realBar = bar;
-          bar = canonicalIdx;
-          origTick();
-          bar = Math.floor(step / 16);
-          if (bar !== realBar) window.renderAbac();
-          return;
-        }
-        origTick();
-      };
-    }
+    // app.js reads getCustomAbacType directly for both transport and MIDI export.
 
     loadSeq();
     window.renderAbac();

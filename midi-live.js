@@ -301,7 +301,7 @@
     if (playBtn) {
       playBtn.addEventListener('click', () => {
         setTimeout(() => {
-          if (activeOutput && typeof playing !== 'undefined' && !playing) {
+          if (!window.GrooveSongImport?.ownsTransport() && activeOutput && typeof playing !== 'undefined' && !playing) {
             activeOutput.send([0xFC]);
           }
         }, 10);

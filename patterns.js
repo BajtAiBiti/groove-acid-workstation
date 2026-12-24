@@ -36,10 +36,11 @@
   }));
 
   let activeIdx = 0;
-  let queuedIdx = null;
+  let queuedIdx = null, queuedByArranger = false;
   let chainStepCounter = 0;
 
   function captureSnapshot() {
+    if(window.GrooveVoiceState)return {voiceState:window.GrooveVoiceState.capture({global:false})};
     return {
       drums: laneState.map(l => [...l.steps]),
       drumVelocity: window.GrooveDrumControls?.snapshot(),
@@ -55,7 +56,8 @@
   }
 
   function applySnapshot(snap) {
-    if (!snap) return;
+    if (!snap) return false;
+    if(Object.hasOwn(snap,'voiceState'))return window.GrooveVoiceState?.apply(snap.voiceState)===true;
     snap.drums.forEach((st, i) => { if (laneState[i]) laneState[i].steps = [...st]; });
     window.GrooveDrumControls?.restore(snap.drumVelocity);
     for (let i = 0; i < 16; i++) {
@@ -81,6 +83,7 @@
     if (typeof renderBass === 'function') renderBass();
     if (typeof renderPolyLanes === 'function') renderPolyLanes();
     if (typeof renderMeters === 'function') renderMeters();
+    return true;
   }
 
   function renderPatternGrid() {
@@ -96,7 +99,7 @@
       else if (isQue) { bg = '#22d3ee'; border = '#67e8f9'; color = '#091018'; }
 
       return `
-        <button onclick="selectPatternSlot(${i})" style="background:${bg};border:1px solid ${border};color:${color};border-radius:8px;padding:8px 4px;display:flex;flex-direction:column;align-items:center;gap:2px;font-weight:700;">
+        <button onclick="selectPatternSlot(${i})" data-pattern="${sl.label}" class="pattern-btn ${isAct?'active':''}" style="background:${bg};border:1px solid ${border};color:${color};border-radius:8px;padding:8px 4px;display:flex;flex-direction:column;align-items:center;gap:2px;font-weight:700;">
           <span style="font-size:13px;">${sl.label} <small style="font-size:10px;opacity:0.8;">[F${i + 1}]</small></span>
           <span style="font-size:10px;font-weight:500;">${isQue ? 'NEXT...' : (sl.filled ? 'READY' : 'EMPTY')}</span>
         </button>
@@ -105,7 +108,8 @@
   }
 
   window.selectPatternSlot = (idx) => {
-    if (idx < 0 || idx >= 8) return;
+    if (!Number.isInteger(idx) || idx < 0 || idx >= 8) return;
+    queuedByArranger=false;
     // If stopped, switch immediately; if playing, queue for next bar downbeat
     if (typeof playing !== 'undefined' && playing) {
       if (idx === activeIdx) {
@@ -121,9 +125,27 @@
     renderPatternGrid();
   };
 
+  // Arranger can recall existing stored slots, never an empty scene. Manual
+  // slot selection remains unchanged, so users can still prepare empty slots.
+  const storedSlot = idx => Number.isInteger(idx) && idx >= 0 && idx < slots.length && slots[idx].filled && !!slots[idx].data;
+  window.GrooveScenes = Object.freeze({
+    isStored: storedSlot,
+    activateLabel(label){const i=SLOT_NAMES.indexOf(label);if(i<0)return false;activeIdx=i;queuedIdx=null;queuedByArranger=false;chainStepCounter=0;renderPatternGrid();return true;},
+    selectForArranger(idx) {
+      if (!storedSlot(idx)) return false;
+      if (typeof playing !== 'undefined' && playing) {queuedIdx = idx;queuedByArranger=true;}
+      else {
+        activeIdx = idx; queuedIdx = null; queuedByArranger=false; chainStepCounter = 0;
+        applySnapshot(slots[idx].data);
+      }
+      renderPatternGrid();
+      return true;
+    },
+    cancelArrangerQueue(){if(queuedByArranger){queuedIdx=null;queuedByArranger=false;renderPatternGrid();}}
+  });
+
   document.getElementById('patStoreBtn').onclick = () => {
-    slots[activeIdx].data = captureSnapshot();
-    slots[activeIdx].filled = true;
+    try{const data=captureSnapshot();slots[activeIdx].data=data;slots[activeIdx].filled=true;}catch(_){document.getElementById('patStatus').textContent='Cannot capture scene; previous slot preserved.';return;}
     document.getElementById('patStatus').textContent = `Stored current groove into Slot ${slots[activeIdx].label} [F${activeIdx + 1}]`;
     renderPatternGrid();
   };
@@ -137,8 +159,7 @@
   // Seed Slot A with initial pattern once page initializes
   setTimeout(() => {
     if (!slots[0].filled && typeof laneState !== 'undefined') {
-      slots[0].data = captureSnapshot();
-      slots[0].filled = true;
+      try{const data=captureSnapshot();slots[0].data=data;slots[0].filled=true;}catch(_){document.getElementById('patStatus').textContent='Initial scene not stored; store explicitly.';return;}
       renderPatternGrid();
     }
   }, 250);
@@ -152,10 +173,11 @@
         if (queuedIdx !== null) {
           activeIdx = queuedIdx;
           queuedIdx = null;
+          queuedByArranger = false;
           chainStepCounter = 0;
           if (slots[activeIdx].filled) applySnapshot(slots[activeIdx].data);
           renderPatternGrid();
-        } else if (document.getElementById('patChainOn').checked) {
+        } else if (document.getElementById('patChainOn').checked && !document.getElementById('songModeOn')?.checked) {
           const chainLen = Number(document.getElementById('patChainLen').value) || 16;
           if (chainStepCounter > 0 && chainStepCounter % chainLen === 0) {
             const filledIndices = slots.map((s, i) => s.filled ? i : -1).filter(i => i !== -1);

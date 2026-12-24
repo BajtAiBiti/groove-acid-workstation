@@ -26,6 +26,8 @@
         </div>
       </div>
       <div id="songTimeline" style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;"></div>
+      <div id="songReferenceChapters" hidden aria-label="Reference time chapters"></div>
+      <div id="songImportedChapters" hidden aria-label="Imported audio chapters"></div>
     `;
 
     const patternDock = document.getElementById('patternDock');
@@ -49,13 +51,14 @@
 
     let curBlockIdx = 0;
     let barInBlock = 0;
+    let boundaryStarted = false;
 
     function loadSong() {
       try {
         const raw = localStorage.getItem(STORAGE_KEY);
         if (raw) {
           const parsed = JSON.parse(raw);
-          if (Array.isArray(parsed) && parsed.length > 0) blocks = parsed;
+          if (Array.isArray(parsed) && parsed.length > 0 && parsed.length <= 256 && parsed.every(b => b && Number.isInteger(b.slot) && b.slot >= 0 && b.slot < 8 && [1,2,4,8].includes(b.bars) && typeof b.label === 'string')) blocks = parsed.map(b => ({slot:b.slot,bars:b.bars,label:b.label.slice(0,40)}));
         }
       } catch (e) {}
     }
@@ -90,11 +93,22 @@
 
     function triggerBlockSlot(blockIdx) {
       const b = blocks[blockIdx];
-      if (!b) return;
-      if (typeof window.queuePatternSlot === 'function') {
-        window.queuePatternSlot(b.slot);
-      }
+      return !!b && window.GrooveScenes?.selectForArranger(b.slot) === true;
     }
+
+    function setStatus(message) { const el=document.getElementById('songProgressText'); if(el)el.textContent=message; }
+    function unavailable(blockIdx) {
+      const b=blocks[blockIdx];
+      const songOn=document.getElementById('songModeOn'), wasSongMode=songOn.checked;
+      songOn.checked=false;
+      window.GrooveScenes?.cancelArrangerQueue();
+      boundaryStarted=false;
+      const playBtn=document.getElementById('playBtn');
+      if(wasSongMode&&playBtn&&typeof playing!=='undefined'&&playing)playBtn.click();
+      renderTimeline();
+      setStatus(`Block ${blockIdx+1} requires stored scene ${SLOT_NAMES[b?.slot]||'?'}. Store that scene first; no empty scene recalled.`);
+    }
+    function escapeHTML(value) { return String(value).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c]); }
 
     function renderTimeline() {
       const container = document.getElementById('songTimeline');
@@ -106,7 +120,7 @@
         return `
           <div style="background:${isNow ? '#1f2532' : '#10141c'};border:1px solid ${isNow ? col : '#2c3446'};box-shadow:${isNow ? '0 0 0 1px ' + col + ' inset' : 'none'};border-radius:8px;padding:6px 8px;display:flex;flex-direction:column;gap:4px;min-width:118px;">
             <div class="row" style="justify-content:space-between;gap:4px;">
-              <span onclick="jumpSongBlock(${idx})" style="cursor:pointer;font-size:11px;font-weight:800;color:${col};" title="Click to jump to this block">#${idx + 1} ${b.label || 'Part'}</span>
+              <span onclick="jumpSongBlock(${idx})" style="cursor:pointer;font-size:11px;font-weight:800;color:${col};" title="Click to jump to this block">#${idx + 1} ${escapeHTML(b.label || 'Part')}</span>
               <button onclick="removeSongBlock(${idx})" style="padding:1px 5px;font-size:10px;color:#98a3b8;border:none;background:transparent;" title="Delete block">✕</button>
             </div>
             <div class="row" style="gap:4px;">
@@ -125,30 +139,34 @@
     }
 
     window.updateSongBlock = (idx, field, val) => {
-      if (!blocks[idx]) return;
-      blocks[idx][field] = Number(val);
+      if (!blocks[idx] || !['slot','bars'].includes(field)) return;
+      const value=Number(val);if(field==='slot'?!Number.isInteger(value)||value<0||value>=8:![1,2,4,8].includes(value))return;
+      blocks[idx][field] = value;
       saveSong();
       renderTimeline();
     };
 
     window.removeSongBlock = (idx) => {
-      if (blocks.length <= 1) return;
+      if (blocks.length <= 1 || !Number.isInteger(idx) || idx<0 || idx>=blocks.length) return;
       blocks.splice(idx, 1);
       if (curBlockIdx >= blocks.length) curBlockIdx = 0;
       barInBlock = 0;
+      boundaryStarted = false;
       saveSong();
       renderTimeline();
     };
 
     window.jumpSongBlock = (idx) => {
       if (!blocks[idx]) return;
+      if(!triggerBlockSlot(idx)){unavailable(idx);return;}
       curBlockIdx = idx;
       barInBlock = 0;
-      triggerBlockSlot(curBlockIdx);
+      boundaryStarted = false;
       renderTimeline();
     };
 
     document.getElementById('songAddBlockBtn').onclick = () => {
+      if(blocks.length>=256){setStatus('Arrangement limit: 256 blocks.');return;}
       const nextSlot = blocks.length % 8;
       const labels = ['Intro', 'Groove', 'Lift', 'Break', 'Build', 'Drop', 'Peak', 'Outro'];
       blocks.push({ slot: nextSlot, bars: 2, label: labels[blocks.length % labels.length] });
@@ -169,6 +187,7 @@
       ];
       curBlockIdx = 0;
       barInBlock = 0;
+      boundaryStarted = false;
       saveSong();
       renderTimeline();
     };
@@ -176,9 +195,8 @@
     document.getElementById('songRestartBtn').onclick = () => {
       curBlockIdx = 0;
       barInBlock = 0;
-      if (document.getElementById('songModeOn').checked) {
-        triggerBlockSlot(0);
-      }
+      boundaryStarted=false;
+      if (document.getElementById('songModeOn').checked&&!triggerBlockSlot(0)) { unavailable(0);return; }
       renderTimeline();
     };
 
@@ -186,10 +204,16 @@
       if (e.target.checked) {
         curBlockIdx = 0;
         barInBlock = 0;
-        triggerBlockSlot(0);
+        boundaryStarted=false;
+        if(!triggerBlockSlot(0)){unavailable(0);return;}
         renderTimeline();
-      }
+      } else {boundaryStarted=false;window.GrooveScenes?.cancelArrangerQueue();}
     };
+    // The existing transport resets its own step to zero when stopped.
+    // Reset only the arrangement cursor, not the current stored scene.
+    document.getElementById('playBtn')?.addEventListener('click',()=>{
+      if(typeof playing!=='undefined'&&playing){window.GrooveScenes?.cancelArrangerQueue();boundaryStarted=false;curBlockIdx=0;barInBlock=0;renderTimeline();}
+    },true);
 
     // Hook into tick() to advance song timeline cleanly at every bar boundary (s16 === 0)
     const origTick = window.tick;
@@ -197,28 +221,26 @@
       window.tick = function () {
         const songOn = document.getElementById('songModeOn');
         if (songOn && songOn.checked && typeof step !== 'undefined' && (step % 16 === 0) && blocks.length > 0) {
-          if (step === 0 && curBlockIdx === 0 && barInBlock === 0) {
-            triggerBlockSlot(0);
+          if(!boundaryStarted){
+            boundaryStarted=true;
+            if(!triggerBlockSlot(curBlockIdx)){unavailable(curBlockIdx);return;}
           } else {
             barInBlock++;
-            const curBlock = blocks[curBlockIdx] || blocks[0];
-            if (barInBlock >= (Number(curBlock.bars) || 1)) {
-              barInBlock = 0;
-              curBlockIdx++;
-              if (curBlockIdx >= blocks.length) {
-                const loopOn = document.getElementById('songLoopOn');
-                if (loopOn && loopOn.checked) {
-                  curBlockIdx = 0;
-                  triggerBlockSlot(0);
-                } else {
-                  curBlockIdx = 0;
-                  songOn.checked = false;
-                  const playBtn = document.getElementById('playBtn');
-                  if (playBtn && typeof playing !== 'undefined' && playing) playBtn.click();
+            const curBlock=blocks[curBlockIdx];
+            if(barInBlock>=curBlock.bars){
+              barInBlock=0;
+              let next=curBlockIdx+1;
+              if(next>=blocks.length){
+                if(document.getElementById('songLoopOn')?.checked)next=0;
+                else {
+                  songOn.checked=false;boundaryStarted=false;
+                  const playBtn=document.getElementById('playBtn');
+                  if(playBtn&&typeof playing!=='undefined'&&playing)playBtn.click();
+                  renderTimeline();setStatus('Song complete. Transport stopped.');return;
                 }
-              } else {
-                triggerBlockSlot(curBlockIdx);
               }
+              if(!triggerBlockSlot(next)){unavailable(next);return;}
+              curBlockIdx=next;
             }
           }
           renderTimeline();

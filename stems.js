@@ -60,13 +60,13 @@
     `;
     midiBtn.parentNode.insertBefore(wrap, midiBtn.nextSibling);
 
-    let isBouncing = false;
+    let isBouncing = false, startingBounce = false;
+    window.GrooveLegacyBounceBusy=()=>isBouncing||startingBounce;
 
     document.getElementById('exportStemsBtn').onclick = async () => {
-      if (isBouncing) return;
-      if (typeof initAudio === 'function') initAudio();
-      if (!ctx) return;
-      if (ctx.state === 'suspended') await ctx.resume();
+      if (isBouncing || startingBounce || window.GrooveSongImport?.ownsTransport()) return;
+      startingBounce=true;
+      try{if (typeof initAudio === 'function') initAudio();if (!ctx) return;if (ctx.state === 'suspended') await ctx.resume();}finally{startingBounce=false;}
 
       const btn = document.getElementById('exportStemsBtn');
       const numBars = Number(document.getElementById('stemBarsSel').value) || 4;

@@ -1,7 +1,7 @@
 name: Silent browser smoke
 on:
   pull_request:
-    branches: [main, 'v2/integration']
+    branches: [main, 'v2/integration', 'v3/integration', 'v4/integration']
     types: [opened, synchronize, reopened]
     paths:
       - 'index.html'

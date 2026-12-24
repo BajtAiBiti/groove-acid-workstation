@@ -109,6 +109,7 @@
     if(!Object.hasOwn(CHANNELS,key))return null;
     return ensure()?.channelNodes[key]?.input||null;
   }
+  function groupInput(key){return Object.hasOwn(GROUPS,key)?ensure()?.groupNodes[key]||null:null;}
   function masterInput(){return ensure()?.dry||null;}
   function effectsReturn(){return ensure()?.sum||null;}
   function output(){return ensure()?.output||null;}
@@ -230,7 +231,7 @@
     }
   }
   function snapshot(){return {channels:Object.fromEntries(Object.entries(states).map(([k,v])=>[k,{...v}])),groups:{...groups},master:{...master}};}
-  root.GrooveMixer={input,masterInput,effectsReturn,output,setMasterVolume,configureMaster,reduction,setGroup,setChannel,isChannelAudible,duck,insertMasterEffect,setMasterEffectEnabled,insertMasterFilter,snapshot};
+  root.GrooveMixer={input,groupInput,masterInput,effectsReturn,output,setMasterVolume,configureMaster,reduction,setGroup,setChannel,isChannelAudible,duck,insertMasterEffect,setMasterEffectEnabled,insertMasterFilter,snapshot};
 
   // Wrap context initialization only. Never wrap individual voices or mutate
   // master volume when a voice is scheduled.

@@ -51,5 +51,6 @@ const bpm=within.find(e=>e.attrs['aria-label']==='Tempo'&&e.tagName==='INPUT');b
 const center=btn('Center / bypass');center.emit('click');assert.equal(reset.clicks,1);
 const connect=btn('Connect MIDI');connect.emit('click');assert.equal(midi.clicks,1);
 const proxyPort=within.find(e=>e.attrs['aria-label']==='MIDI input'&&e.tagName==='SELECT');proxyPort.value='invalid';proxyPort.emit('change');assert.equal(inport.value,'fake');proxyPort.value='fake';proxyPort.emit('change');assert.equal(inport.dispatched,1);
+win.GrooveSongImport={ownsTransport:()=>true};play.textContent='Play';[...timers.values()][0]();assert.equal(playProxy.disabled,true);playProxy.emit('click');assert.equal(play.clicks,1);delete win.GrooveSongImport;
 btn('Back to Studio').emit('click');assert.equal(dialog.open,false);assert.equal(timers.size,0);assert.equal(play.clicks,1);assert.equal(launcher.focused,true);
 console.log('PASS: launch/close without playback, synthetic action rejects, transport, 8 scenes, queued/empty states, range input, FX, MIDI selection guard, keyboard isolation, timer cleanup');

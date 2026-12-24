@@ -56,6 +56,7 @@
   }
 
   function initAudio() {
+    if(window.GrooveSongImport?.ownsTransport())return false;
     if (initialized) {
       if (audioCtx && audioCtx.state === 'suspended') {
         audioCtx.resume().catch(() => {});
@@ -432,6 +433,7 @@
   }
 
   window.LiveLooper = {
+    hasCaptureGraph:()=>initialized,
     engage: engageMode,
     release: releaseMode,
     setBeats: (b) => { loopBeats = b; }

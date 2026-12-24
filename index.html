@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Groove & Acid V2 · Development Preview</title>
+  <title>Groove & Acid V4.1 · Voice Lab</title>
   <style>
     :root {
       --bg: #0f1116;
@@ -103,6 +103,14 @@
   <link rel="stylesheet" href="v2-knobs.css" />
   <link rel="stylesheet" href="v2-live.css" />
   <link rel="stylesheet" href="v2-command-center.css" />
+  <link rel="stylesheet" href="song-inspection.css" />
+  <link rel="stylesheet" href="song-import.css" />
+  <link rel="stylesheet" href="v3-retro-hardware.css" />
+  <link rel="stylesheet" href="v3-tutorial.css" />
+  <link rel="stylesheet" href="reference-match-ui.css" />
+  <link rel="stylesheet" href="drum-blocks-ui.css" />
+  <link rel="stylesheet" href="v4-workspace.css" />
+  <link rel="stylesheet" href="v4-sound-library-ui.css" />
   <link rel="manifest" href="app.webmanifest" />
   <link rel="apple-touch-icon" href="app-icon-192.png" />
   <meta name="theme-color" content="#1b1e20" />
@@ -114,14 +122,14 @@
       <div class="machine-brand-main">
         <div class="machine-mark" aria-hidden="true">G<span>&amp;</span>A</div>
         <div>
-          <div class="machine-kicker">VERSION 2 · Studio &amp; Live</div>
-          <h1>Groove <span>&amp;</span> Acid <small>V2</small></h1>
+          <div class="machine-kicker">VERSION 4.1 · Voice Lab</div>
+          <h1>Groove <span>&amp;</span> Acid <small>V4.1</small></h1>
           <p>Music production workstation</p>
         </div>
       </div>
-      <div class="machine-plate" aria-label="Workstation Version 2">
+      <div class="machine-plate" aria-label="Workstation Version 4.1">
         <span class="machine-plate-line">RHYTHM · ACID · POLYMETER</span>
-        <span class="machine-plate-number">GA-V2</span>
+        <span class="machine-plate-number">GA-V4.1</span>
         <span class="machine-plate-line">DIGITAL INSTRUMENT</span>
       </div>
     </header>
@@ -129,10 +137,14 @@
       <span>Workspace</span>
       <a href="#workstation-tabs"><span aria-hidden="true">▦</span> Studio</a>
       <a href="#learn-mode"><span aria-hidden="true">?</span> Learn</a>
+      <a id="ga-match-entry" href="#ga-match-panel">Reference Match</a>
+      <a id="ga-import-entry" href="#ga-import-panel" aria-controls="ga-import-panel">Import Song</a>
+      <a id="song-inspection-entry" href="#song-inspection" aria-controls="song-inspection"><span aria-hidden="true">⌕</span> Inspect</a>
       <span id="v2-live-slot"></span>
     </nav>
     <div class="transport">
       <button id="playBtn" class="primary" data-playing="false" aria-label="Start transport">Play</button>
+      <span id="ga-import-mode" role="status">Studio transport</span>
       <label class="control" title="Tempo: beats per minute"><span aria-hidden="true">◷</span> Tempo <input id="bpm" type="range" min="105" max="155" value="122" /><span id="bpmVal">122</span></label>
       <label class="control" title="Swing delays alternating steps for groove"><span aria-hidden="true">↔</span> Swing <input id="swing" type="range" min="50" max="68" value="54" /><span id="swingVal">54%</span></label>
       <label class="control" title="Master output volume"><span aria-hidden="true">◖</span> Master <input id="vol" type="range" min="0" max="100" value="75" /></label>
@@ -221,9 +233,70 @@
   </header>
 </section>
 <section id="learn-mode" data-ga-learn aria-label="Learn Mode"></section>
+
+<details id="ga-import-panel"><summary>Import Song · original audio transport</summary>
+<p>Choose your own or authorized <strong>instrumental recording</strong>, or separately supplied existing drum, bass and harmony stems aligned to the same start. The original source audio loads into the existing main Play/Stop and mixer. This is not MIDI reconstruction or automatic vocal removal. Mixed songs with vocals need a real instrumental version or non-vocal stems.</p>
+<p>WAV PCM16 or standard MP3, mono/stereo 16–48 kHz, up to 10 minutes per file. WAV ≤128 MiB, MP3 ≤32 MiB; combined encoded limit 128 MiB, combined decoded limit 256 MiB. Browser decoder support and device memory vary. No upload or file persistence.</p>
+<div class="ga-import-files">
+<label>Instrumental mix (master) <input id="ga-import-mix" type="file" accept=".wav,.mp3,audio/wav,audio/mpeg"></label>
+<p>OR separate aligned stems (shorter files naturally end; missing stems stay silent):</p>
+<label>Drums (drum group) <input id="ga-import-drums" type="file" accept=".wav,.mp3,audio/wav,audio/mpeg"></label>
+<label>Bass (bass channel) <input id="ga-import-bass" type="file" accept=".wav,.mp3,audio/wav,audio/mpeg"></label>
+<label>Harmony (poly channel) <input id="ga-import-harmony" type="file" accept=".wav,.mp3,audio/wav,audio/mpeg"></label>
+</div>
+<label><input id="ga-import-authorized" type="checkbox"> I own these recordings or have permission to use them.</label>
+<label><input id="ga-import-instrumental" type="checkbox"> These are instrumental/no-vocals sources; I understand vocals are not removed automatically.</label>
+<div class="row"><button id="ga-import-load" type="button" disabled>Confirm &amp; load into Play</button><button id="ga-import-exit" type="button" disabled>Cancel / clear / return to Studio</button></div>
+<p id="ga-import-status" role="status" aria-live="polite"></p><p id="ga-import-current"></p>
+<label>Playback start chapter <select id="ga-import-chapter" disabled></select></label>
+<p>Choose a time chapter, then explicitly press the main Play button. Tempo, swing and sequencer patterns are not applied to imported audio. Existing project is not overwritten. Studio MIDI/stem export and WAV recorder, Mobile Live and MIDI transport starts are unavailable during import; exit import to use them. If legacy Looper/Granular capture was initialized, reload before importing; these capture effects cannot initialize during import. Drum stem uses the drum group level (not individual kit channels).</p>
+</details>
+<details id="song-inspection" aria-labelledby="ga-inspect-title"><summary id="ga-inspect-title">Song-to-Instruments inspection</summary>
+<div class="ga-inspect-body">
+
+<header><p>GROOVE &amp; ACID · V4 CONSOLE</p><h2>Song-to-Instruments inspection</h2><p>Review possible instrument observations from your own local recording. This is a mixed-signal inspection, not source separation or a song reconstruction.</p></header>
+<section aria-labelledby="ga-inspect-fileTitle"><h2 id="ga-inspect-fileTitle">1. Choose an authorized recording</h2><p>Local PCM16 WAV (mono/stereo, 16–48 kHz) or standard MPEG-1/2 Layer III MP3 (mono/stereo, 16–48 kHz; browser decoder support required). Both: up to 10 minutes. WAV up to 128 MiB; MP3 up to 32 MiB. Longer analysis may take several minutes and use substantial memory. Audio stays in this page's memory. Nothing is uploaded or played.</p>
+<label for="ga-inspect-recording">Local WAV or MP3</label><input id="ga-inspect-recording" type="file" accept=".wav,.mp3,audio/wav,audio/x-wav,audio/mpeg">
+<label><input id="ga-inspect-authorized" type="checkbox"> I own this recording or have permission to inspect it.</label>
+<div class="row"><button id="ga-inspect-analyze" type="button" disabled>Inspect file</button><button id="ga-inspect-cancel" type="button" disabled>Cancel</button><button id="ga-inspect-reset" type="button">Reset / clear</button></div><progress id="ga-inspect-progress" max="1" value="0" aria-label="Inspection progress"></progress><p id="ga-inspect-status" role="status" aria-live="polite">Choose a file and confirm permission.</p></section>
+<section id="ga-inspect-results" hidden aria-labelledby="ga-inspect-resultTitle"><h2 id="ga-inspect-resultTitle">2. Review observations</h2><p id="ga-inspect-warning" class="warning"></p><p>Observation windows overlap; MP3 times refer to the decoded stream. A low/mid/high transient is not a confirmed drum instrument. Bass and major/minor chord labels are hypotheses, not isolated tracks. Vocals are not transcribed. Silence, unknown and partial windows remain unfilled.</p><p id="ga-inspect-counts"></p><button id="ga-inspect-lesson" type="button">? Learn from this recording</button> <button id="ga-inspect-compare" type="button">Compare this recording</button> <button id="ga-inspect-drums" type="button">Edit drum blocks</button> <button id="ga-inspect-auto-json" type="button">Download complete analysis JSON</button><p>To play authorized original instrumental material through the main transport, <a href="#ga-import-panel" id="ga-inspect-import-link">open Import Song</a> and select an instrumental mix or supplied stems.</p><p>Time chapters are consecutive 45-second reference sections (the last may be shorter), not detected verses or drops. Overlapping windows belong to the chapter containing their start. Review selections stay checked across chapters.</p><label>Reference chapter <select id="ga-inspect-chapter"></select></label><label>Show <select id="ga-inspect-filter"><option value="all">All windows</option><option value="candidate">Windows with candidates</option><option value="unknown">Observed with no candidate</option><option value="silence">Silence</option><option value="partial">Partial / unknown tail</option></select></label><div class="row"><button id="ga-inspect-prev" type="button">Previous</button><span id="ga-inspect-pageInfo"></span><button id="ga-inspect-next" type="button">Next</button></div><div id="ga-inspect-observations"></div></section>
+<section aria-labelledby="ga-inspect-exportTitle"><h2 id="ga-inspect-exportTitle">3. Export reviewed observations</h2><p>Only checked original observations can be exported as a JSON review. No audio, MIDI, reconstructed pattern or automatic workstation import.</p><p id="ga-inspect-selectedCount" role="status">0 selected.</p><div class="row"><button id="ga-inspect-clearSelection" type="button" disabled>Clear selections</button><button id="ga-inspect-export" type="button" disabled>Download reviewed JSON</button></div></section>
+</div></details>
+<details id="ga-match-panel" aria-labelledby="ga-match-title">
+<summary id="ga-match-title">Reference Match · compare two versions</summary>
+<div class="ga-match-body">
+<p>Compare only your own or authorized local recordings. This measures observations, not source separation, a reconstructed song, or a verified match. No audio is played, generated or uploaded.</p>
+<p>Supported: mono/stereo PCM16 WAV (128 MiB) or MP3 (32 MiB, browser decoding support), up to 10 minutes each.</p>
+<label><input id="ga-match-reuse" type="checkbox" disabled> Use the current authorized Inspect report as reference</label>
+<label>Reference recording <input id="ga-match-reference" type="file" accept=".wav,.mp3,audio/wav,audio/x-wav,audio/mpeg"></label>
+<label><input id="ga-match-reference-ok" type="checkbox"> I own or have permission to inspect this reference.</label>
+<label>Existing comparison recording <input id="ga-match-comparison" type="file" accept=".wav,.mp3,audio/wav,audio/x-wav,audio/mpeg"></label>
+<label><input id="ga-match-comparison-ok" type="checkbox"> I own or have permission to inspect this comparison.</label>
+<label><input id="ga-match-same" type="checkbox"> These recordings contain the same underlying material (not unrelated songs).</label>
+<label><input id="ga-match-current" type="checkbox"> My current Studio mixer settings correspond to the comparison recording.</label>
+<div class="ga-match-actions"><button id="ga-match-analyze" type="button" disabled>Inspect both, compare &amp; prepare JSON</button><button id="ga-match-cancel" type="button" disabled>Cancel</button><button id="ga-match-reset" type="button">Reset / clear</button></div>
+<progress id="ga-match-progress" max="1" value="0" aria-label="Comparison progress"></progress>
+<p id="ga-match-status" role="status" aria-live="polite">Choose authorized files.</p>
+<section id="ga-match-results" hidden aria-labelledby="ga-match-result-title"><h3 id="ga-match-result-title">Measured observations</h3><div id="ga-match-metrics"></div><div id="ga-match-chapters"></div><p>Prepared JSON contains observed candidate data and uncertainty, not user-verified musical parts or reconstructed tracks.</p><button id="ga-match-download" type="button" disabled>Download comparison JSON</button></section>
+<section aria-label="Optional mixer correction"><h3>Optional master-level / EQ adjustment</h3><p id="ga-match-suggestion" role="status">No suggestion available.</p><button id="ga-match-prepare" type="button" disabled>Refresh suggestion</button> <button id="ga-match-apply" type="button" disabled>Apply bounded master correction</button> <button id="ga-match-undo" type="button" disabled>Undo last correction</button><p>Only master level and low/high EQ can be changed. Nothing applies automatically. Stop playback, recording and loading before applying.</p></section>
+</div></details>
+<details id="ga-drum-blocks" aria-labelledby="ga-db-title"><summary id="ga-db-title">Drum Blocks · editable source observations</summary>
+<div class="ga-db-body"><p>This grid contains only transient candidates from your authorized Inspect report. Low/mid/high are frequency-band observations, not identified kick, snare or hi-hat parts. Empty cells mean unknown, not silence. A mixed-file editor cannot play isolated drums.</p>
+<div class="ga-db-actions"><button id="ga-db-inspect" type="button">Go to Inspect</button><button id="ga-db-build" type="button" disabled>Build / rebuild observation grid</button></div><p id="ga-db-source" role="status">No authorized Inspect report selected.</p>
+<div class="ga-db-actions"><label>Estimated grid BPM <input id="ga-db-bpm" type="number" min="30" max="300" step="1" value="122"></label><label>First beat offset (seconds) <input id="ga-db-offset" type="number" min="0" step="0.001" value="0"></label></div>
+<p class="v4-info-copy">Choose BPM and beat offset manually; this is approximate grid placement. Rebuilding discards only this draft’s edits, not the source recording or workstation pattern.</p><p id="ga-db-status" role="status" aria-live="polite"></p>
+<section id="ga-db-editor" hidden aria-labelledby="ga-db-editor-title"><h3 id="ga-db-editor-title">Four-bar blocks</h3>
+<div class="ga-db-actions"><button id="ga-db-prev" type="button">Previous block</button><span id="ga-db-page"></span><button id="ga-db-next" type="button">Next block</button><label>Block number <input id="ga-db-block-jump" type="number" min="1" step="1" value="1"></label><button id="ga-db-go-block" type="button">Go</button></div>
+<div class="ga-db-actions" id="ga-db-bars" aria-label="Choose bar in selected block"></div><p id="ga-db-legend">● observed candidate · ◇ edited location · ? unknown. Cell: count · highest heuristic score /100.</p>
+<div class="ga-db-scroll"><div id="ga-db-grid" role="group" aria-label="16-step source candidate grid"></div></div><p id="ga-db-cell" role="status">Select a cell to inspect source candidates.</p><div id="ga-db-events" class="ga-db-actions" aria-label="Candidates in selected cell"></div><div id="ga-db-unplaced"></div>
+<section id="ga-db-detail" hidden aria-label="Selected candidate"><h3>Selected source observation</h3><p id="ga-db-original"></p><p id="ga-db-current"></p><label>Destination step (absolute, starting at 1) <input id="ga-db-dest" type="number" min="1" step="1"></label><div class="ga-db-actions"><button id="ga-db-move" type="button">Move to step</button><button id="ga-db-mute" type="button">Mute</button><button id="ga-db-unmute" type="button">Unmute</button><button id="ga-db-exclude" type="button">Exclude / delete from draft</button><button id="ga-db-restore" type="button">Restore source mapping</button></div></section>
+<p>Edits affect only this review draft: original source label and timestamp are preserved. No new hits are added and no audio or MIDI is created.</p><button id="ga-db-export" type="button">Download editable draft JSON</button></section></div></details>
+  <script src="v4-sound-library-ui.js"></script>
+  <script src="v4-workspace.js"></script>
   <script src="v2-command-center.js"></script>
   <script src="mode-integration.js"></script>
   <script src="v2-workspace.js"></script>
+  <script src="v3-tutorial.js"></script>
   <script src="mobile-live.js"></script>
   <script src="drums.js"></script>
   <script src="bass.js"></script>
@@ -231,6 +304,8 @@
   <script src="v2-303.js"></script>
   <script src="audio.js"></script>
   <script src="app.js"></script>
+  <script src="voice-state.js"></script>
+  <script src="poly-samples.js"></script>
   <script src="drum-controls.js"></script>
   <script src="scope.js"></script>
   <script src="generators.js"></script>
@@ -269,6 +344,14 @@
   <script src="v2-reference-analysis.js"></script>
   <script src="learn-mode.js"></script>
   <script src="v2-knobs.js"></script>
+  <script src="v2-file-inspection.js"></script>
+  <script src="reference-match.js"></script>
+  <script src="reference-match-ui.js"></script>
+  <script src="drum-blocks.js"></script>
+  <script src="drum-blocks-ui.js"></script>
+  <script src="song-inspection-ui.js"></script>
+  <script src="song-import.js"></script>
+  <script src="song-import-ui.js"></script>
   <script src="offline.js"></script>
 </body>
 </html>

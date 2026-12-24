@@ -111,7 +111,7 @@
         try { options.onLocate({tab:item.tab,selector:item.target}); }
         catch (_) {status.textContent="Open "+item.tab+" manually and try Locate again.";return;}
       }
-      const target=doc.querySelector(item.target);
+      const target=doc.querySelector(item.target);if(target)root.GrooveV4?.reveal(target);
       if (!target || (!target.getClientRects().length)) {
         status.textContent="Open "+item.tab+" manually, then locate the labelled control. No setting was changed.";return;
       }

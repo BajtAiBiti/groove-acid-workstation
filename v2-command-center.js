@@ -211,6 +211,7 @@
       const s=record.source;
       closeMenu(false);
       if(!s?.isConnected){write(status,'Original control is no longer available.');return;}
+      root.GrooveV4?.reveal(s);
       const tab=s.closest('.panel.hidden[id^="tab-"]');
       if(tab){
         const id=tab.id.slice(4);
@@ -295,7 +296,7 @@
       queued=false;
       const seen=new Set();
       for(const source of doc.querySelectorAll('input[type="range"]')){
-        if(source.closest('#v2-command-center,#mobile-live-console,[data-cc-proxy]'))continue;
+        if(source.closest('#v2-command-center,#mobile-live-console,#v4-sound-library,[data-cc-proxy],[data-v4-sound-proxy]'))continue;
         const d=descriptor(source);
         if(seen.has(d.key))d.key+=':duplicate:'+anonymous(source);
         seen.add(d.key);
@@ -347,7 +348,7 @@
     root.addEventListener('resize',()=>closeMenu(false));
     const hasRange=node=>isRange(node)||!!node?.querySelector?.('input[type="range"]');
     const relevant=m=>{
-      if(m.target?.closest?.('#v2-command-center,#v2-command-menu,#mobile-live-console'))return false;
+      if(m.target?.closest?.('#v2-command-center,#v2-command-menu,#mobile-live-console,#v4-sound-library'))return false;
       if(m.type==='attributes')return isRange(m.target)||m.attributeName==='type'&&m.target?.tagName==='INPUT';
       return [...m.addedNodes,...m.removedNodes].some(hasRange);
     };

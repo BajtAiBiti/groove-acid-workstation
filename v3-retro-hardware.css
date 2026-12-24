@@ -1,0 +1,343 @@
+/* Groove & Acid V3 — Walnut & Alloy.
+   Functional skin for the preserved V2 instrument. Load last.
+   Real controls, data states, hit geometry, scroll behavior and native inputs
+   remain owned by existing modules. No external fonts/images or audio. */
+:root {
+  --ga3-cream:#f3e8cf;
+  --ga3-muted:#cec3ab;
+  --ga3-black:#202322;
+  --ga3-charcoal:#343735;
+  --ga3-silver:#bfc2bd;
+  --ga3-amber:#ffc86d;
+  --ga3-teal:#83d7ca;
+  --ga3-lilac:#ccb6e8;
+  --ga3-veneer:repeating-linear-gradient(3deg,#00000008 0 1px,transparent 1px 5px,#ffe1b20b 6px 7px,transparent 8px 13px),
+    repeating-linear-gradient(88deg,#d9a06c18 0 1px,#6e3c231a 2px 6px,transparent 7px 14px),
+    linear-gradient(95deg,#3b2117,#835033 17%,#50301f 40%,#975c37 72%,#40251a);
+  --ga3-brush:repeating-linear-gradient(0deg,#fff2 0 1px,#0000000c 1px 2px,transparent 2px 5px),
+    linear-gradient(128deg,#e1e2db 0%,#bdbeb7 23%,#a7aaa5 49%,#d1d1c7 73%,#9b9e96 100%);
+  --ga3-gunmetal:repeating-linear-gradient(0deg,#ffffff06 0 1px,#00000010 1px 2px,transparent 2px 6px),
+    linear-gradient(145deg,#454846,#343936 44%,#242826 100%);
+  --ga3-blackplate:linear-gradient(145deg,#282b28,#181b19 72%);
+  --ga3-bakelite:linear-gradient(155deg,#6b6d64 0%,#4a4b43 15%,#2d302a 74%,#20241f 100%);
+  --ga3-cap:linear-gradient(155deg,#f9f0d8,#d8cbb1 62%,#ada48e 100%);
+  --ga3-led:repeating-linear-gradient(0deg,#0000 0 3px,#0002 3px 4px),linear-gradient(145deg,#3c2518,#130c09 75%);
+  --ga3-edge:inset 0 1px 0 #ffffff35,inset 1px 0 0 #ffffff12,inset 0 -2px 0 #0009,0 3px 0 #10110e,0 8px 16px #0006;
+  --ga3-key:inset 0 1px 0 #ffffff50,inset 0 -3px 0 #0006,0 3px 0 #151610,0 5px 6px #0005;
+  --ga3-label:ui-monospace,SFMono-Regular,Consolas,"Liberation Mono",monospace;
+  --ga2-ink:var(--ga3-cream); --ga2-sub:var(--ga3-muted);
+  --ga2-metal:var(--ga3-gunmetal); --ga2-key:var(--ga3-bakelite);
+  --ga2-signal:var(--ga3-amber);
+  --text:var(--ga3-cream); --muted:var(--ga3-muted);
+  --panel:#333733; --panel-2:#3b403a; --border:#74766c;
+}
+body {
+  background:radial-gradient(ellipse at 50% -18%,#5f5547,#25231e 48%,#171612 100%);
+  color:var(--ga3-cream);
+}
+/* Walnut cheeks sit outside the instrument chassis, not above controls.
+   Narrow rails at phones fit inside existing body margin. */
+.app {position:relative;}
+.app::before,.app::after {
+  content:""; position:absolute; top:0; bottom:0; width:12px;
+  background:var(--ga3-veneer); border:1px solid #392116;
+  box-shadow:inset 1px 0 0 #e7af7640,inset -2px 0 0 #1a100c,0 3px 8px #0006;
+  border-radius:5px; pointer-events:none;
+}
+.app::before {left:-12px;}
+.app::after {right:-12px;}
+.topbar,.panel,.app > #patternDock,.app > #songArrangerDock,
+.app > #djFxStrip,.app > #webMidiBar,.app > #masteringBar,
+.app > #macroMorphBar,.app > #lofiTapeBar,.app > #spectrumWrap,
+.app > div:has(> .row #busDrumVol),#fx-rack,#grooveMixer,#v2-workspace {
+  background:var(--ga3-gunmetal)!important;
+  border-color:#878a81 #575b54 #272b25!important;
+  box-shadow:var(--ga3-edge); border-radius:5px!important;
+}
+/* Satin aluminum top fascia; brand/engraving is dark over actual brushed metal. */
+.machine-brand {
+  background:var(--ga3-brush); color:#282c27;
+  border:1px solid #eeefdf; border-right-color:#92968d;border-bottom-color:#777a73;
+  border-radius:4px;box-shadow:inset 0 1px 0 #fff8,0 2px 0 #363b35,0 4px 8px #0004;
+  padding:8px;
+}
+.machine-mark {
+  background:linear-gradient(140deg,#2c2d27,#161814);
+  color:#f2e7ca;border-color:#e0d7bc;
+  box-shadow:inset 0 1px 0 #fff3,inset 0 0 0 3px #8b8268,0 3px 0 #4e5148,0 5px 7px #0005;
+}
+.machine-mark span {color:#ffd18b;}
+.machine-brand h1 {color:#30332e;text-shadow:0 1px 0 #f7f3e0;letter-spacing:-.05em;}
+.machine-brand h1 span,.machine-brand h1 small {color:#743d22;text-shadow:0 1px 0 #e7d4be;}
+.machine-kicker,.machine-brand p {
+  color:#31352f;text-shadow:0 1px 0 #f1f0df;
+  font:750 11px/1.35 var(--ga3-label);letter-spacing:.07em;
+}
+.machine-plate {
+  background:var(--ga3-led);border:1px solid #1b130c;
+  box-shadow:inset 0 3px 7px #000b,inset 0 -1px 0 #795936,0 1px 0 #f1e4c8;
+}
+.machine-plate-number {color:var(--ga3-amber);text-shadow:0 0 2px #ffdca7,0 0 8px #c46b2355;}
+.machine-plate-line {color:#e4c79e;}
+.v2-mode-bar a,.v2-mode-bar #mobile-live-open,.machine-jumps a,.rack-heading a {
+  background:var(--ga3-bakelite);color:var(--ga3-cream);
+  border-color:#a6a18a #626451 #292c22;box-shadow:var(--ga3-key);
+}
+.v2-mode-bar a > span,.v2-mode-bar #mobile-live-open::before {color:var(--ga3-amber);}
+.transport {
+  background:var(--ga3-blackplate);border:1px solid #121510;
+  box-shadow:inset 0 2px 7px #000a,inset 0 -1px 0 #7d8277,0 1px 0 #8e9186;
+}
+.transport .control,.v2-303-control,#drumVoiceEditor .control {
+  background:var(--ga3-gunmetal);border-color:#74796e #363c32 #1b211a;
+  box-shadow:inset 0 1px 0 #fff2,0 2px 0 #101610;
+}
+.control,.hint,.lane-head,.module-meta,.v2-workspace-status {color:var(--ga3-cream);}
+.hint,.module-meta,.v2-cc-intro,.v2-cc-status {color:var(--ga3-muted);}
+.control {text-shadow:0 -1px 0 #12150e;}
+.app button,.app select,#fx-rack button,#fx-rack select,
+#learn-mode button,#learn-mode select,#song-inspection button,#song-inspection select {
+  border-radius:4px;box-shadow:var(--ga3-key);
+}
+.transport > button:not(.primary),.transport select,
+.panel select,#learn-mode select,#song-inspection select {
+  color:var(--ga3-cream);background:var(--ga3-bakelite);
+  border-color:#b0aa94 #696957 #303426;
+}
+#playBtn {
+  background:var(--ga3-cap);color:#322619;border-color:#fff5da;
+  box-shadow:inset 0 2px 0 #fff9,inset 0 -4px 0 #b5a589,0 3px 0 #3b3327,0 6px 8px #0008;
+}
+#playBtn[data-playing="true"] {background:linear-gradient(150deg,#ffdfa5,#e99c4e);color:#321c0c;border-color:#fff0c8;}
+#playBtn::before {color:#6b4225;}
+#playBtn[data-playing="true"]::before {color:#62280d;}
+#bpmVal,#swingVal,#djFilterVal,#busDrumVal,#busBassVal,#busPolyVal,
+#scopeCanvas,#v2-command-center .v2-cc-value,#mobile-live-console output {
+  color:var(--ga3-amber);
+  background:var(--ga3-led)!important;border-color:#150e08;
+  box-shadow:inset 0 2px 5px #000b,0 1px 0 #8b7861;
+  text-shadow:0 0 5px #e6a14c44;font-variant-numeric:tabular-nums;
+}
+.v2-rotary-face {
+  border-color:#b3b0a1;
+  background:conic-gradient(from 225deg,#ffc875 var(--v2-sweep),#4a4b40 0deg 270deg,transparent 270deg);
+  box-shadow:inset 0 1px 0 #fff4,0 2px 3px #000a;
+}
+.v2-rotary-face::before {
+  background:repeating-conic-gradient(#ffffff0b 0deg 2deg,#0002 2deg 5deg),
+    radial-gradient(circle at 30% 20%,#77786b,#4b4d40 36%,#22271e 74%,#10150e);
+  border-color:#b1ad96; pointer-events:none;
+}
+.v2-rotary-tick::before {background:#ffe5a7;box-shadow:0 0 3px #ffbc6477;}
+.v2-rotary-value {color:var(--ga3-amber);}
+.tabs {
+  background:var(--ga3-blackplate);border-color:#0f1711;
+  box-shadow:inset 0 1px 5px #0009;
+}
+.tabs button {
+  background:var(--ga3-bakelite);color:var(--ga3-cream);
+  border-top-color:#928e79;border-bottom-color:#1b2018;box-shadow:var(--ga3-key);
+}
+.tabs button.active {
+  background:var(--ga3-cap);color:#2c2d22;
+  border-top-color:#fff1d2;border-bottom-color:#a89c83;
+  box-shadow:inset 0 1px 0 #fff8,inset 0 -4px 0 #a79a7f,0 2px 0 #151a12;
+}
+.tabs button.active > span {color:#5d3924;}
+.tabs button.active small {color:#393d2d;}
+.module-title,.rack-heading {
+  border-bottom:1px solid #1b2019;box-shadow:0 1px 0 #a7aa8e42;
+}
+.module-title h2,.rack-heading h2,#v2-workspace h2,#v2-cc-title {
+  color:var(--ga3-cream);text-shadow:0 -1px 0 #111810;
+}
+.module-number {color:var(--ga3-amber);}
+#tab-acid .module-number {color:var(--ga3-teal);}
+#tab-poly .module-number {color:var(--ga3-lilac);}
+#drumLanes .lane,.poly-lane,#grooveMixer .ga-mixer-channel,
+#drumVoiceEditor,.v2-303-panel {
+  background:var(--ga3-gunmetal);border-color:#828277 #494d43 #21261f;
+  box-shadow:inset 0 1px 0 #fff2,0 2px 0 #161b13;
+}
+#drumLanes .lane-head>span:first-child {color:var(--ga3-cream);text-shadow:0 -1px 0 #10160e;}
+/* Cream molded caps when off; active caps lower inset, square LED marker,
+   role accent hues retained. Playhead adds a dashed shape, not just color. */
+#drumLanes .step:not(.on),#bassGrid .step:not(.on),#polyLanes .step:not(.on) {
+  background:var(--ga3-cap);color:#2f3024;
+  border-color:#fff5da #b0a78e #817963;
+  box-shadow:inset 0 1px 0 #fff9,inset 0 -3px 0 #a59a80,0 3px 0 #393529,0 5px 5px #0007;
+}
+#drumLanes .step:not(.on)::after,#bassGrid .step:not(.on)::after,#polyLanes .step:not(.on)::after {
+  border-radius:50%;background:#272d20;border-color:#827d67;
+}
+#drumLanes .step.on,#bassGrid .step.on,#polyLanes .step.on {
+  background:linear-gradient(155deg,#ffe2ac,#e9ab65 70%,#bb7635);
+  color:#38250e;border-color:#fff0cc #b97737 #855728;
+  box-shadow:inset 0 1px 0 #fff8,inset 0 -4px 0 #995d26,0 2px 0 #4c331a;
+}
+#bassGrid .step.on.alt,#polyLanes .step.on.alt {
+  background:linear-gradient(155deg,#d2ffec,#86c8bc 74%,#5b9e8d);
+  color:#14382d;border-color:#dbfff4 #6cae9c #3f7664;box-shadow:inset 0 -4px 0 #4f9480,0 2px 0 #295347;
+}
+#polyLanes .step.on.purp {
+  background:linear-gradient(155deg,#eee1ff,#b9a2d9 74%,#947cbd);
+  color:#30203c;border-color:#ffeeff #a990c9 #6b5491;box-shadow:inset 0 -4px 0 #8269af,0 2px 0 #47395e;
+}
+#polyLanes .step.on.grn {
+  background:linear-gradient(155deg,#f3ffc9,#c4d997 74%,#91ad64);
+  color:#28351a;border-color:#ffffd9 #b5c887 #667f45;box-shadow:inset 0 -4px 0 #7b9b52,0 2px 0 #42592c;
+}
+#drumLanes .step.on::after,#bassGrid .step.on::after,#polyLanes .step.on::after {
+  width:6px;height:6px;border-radius:1px;background:#fff2ba;border-color:#fff8df;
+  box-shadow:0 0 5px #ffd7859a;
+}
+#drumLanes .step.playhead,#bassGrid .step.playhead,#polyLanes .step.playhead {
+  outline:2px dashed #fff6cf;outline-offset:2px;
+}
+#drumLanes .step:focus-visible,#bassGrid .step:focus-visible,#polyLanes .step:focus-visible {
+  outline:3px solid #fff3a7;outline-offset:3px;
+}
+#patGrid>button {box-shadow:var(--ga3-key);}
+#grooveMixer .ga-mixer-channel button[aria-pressed=true],
+#v2-command-center .v2-cc-group[aria-pressed=true] {
+  border-color:#ffe8b0;color:#33270e;background:var(--ga3-cap);
+  box-shadow:inset 0 -4px 0 #9c8b67,0 2px 0 #322819;
+}
+.meter-bar {
+  background:repeating-linear-gradient(90deg,#32281b 0 7px,#17140d 7px 9px);
+  border-color:#19170d;box-shadow:inset 0 2px 4px #0009,0 1px 0 #827960;
+}
+#v2-command-center {
+  --cc-panel:#2d312b;--cc-ink:var(--ga3-cream);--cc-muted:var(--ga3-muted);
+  --cc-line:#777b6c;--cc-accent:var(--ga3-amber);
+  background:var(--ga3-gunmetal);border-color:#a3a18a #6d7261 #252b21;box-shadow:var(--ga3-edge);
+}
+#v2-command-center .v2-cc-row,#v2-workspace .v2-workspace-group {
+  background:var(--ga3-blackplate);border-color:#6e7464;box-shadow:inset 0 1px 0 #fff2,0 2px 0 #171c14;
+}
+#v2-command-center .v2-cc-label,#v2-command-center .v2-cc-search-label {color:var(--ga3-cream);}
+#v2-command-center .v2-cc-group,#v2-command-center .v2-cc-actions,#v2-command-menu button {
+  background:var(--ga3-bakelite);color:var(--ga3-cream);border-color:#8e917a #5b614f #222b1e;
+}
+#v2-command-center .v2-cc-group[aria-pressed=true] {
+  color:#322712;background:var(--ga3-cap);border-color:#fbefcf;
+  box-shadow:inset 0 -4px 0 #ad9d7a,0 2px 0 #292c22;
+}
+#v2-cc-search,#v2-command-menu {
+  background:var(--ga3-blackplate);color:var(--ga3-cream);border-color:#a49c81;
+}
+#v2-cc-search::placeholder {color:var(--ga3-muted);}
+/* Brushed fader caps on existing native sliders, no new pointer overlay. */
+.app .control input[type=range],#fx-rack input[type=range],
+#v2-command-center input[type=range],#mobile-live-console input[type=range] {accent-color:var(--ga3-amber);}
+.app .control input[type=range]::-webkit-slider-runnable-track,
+#fx-rack input[type=range]::-webkit-slider-runnable-track,
+#v2-command-center input[type=range]::-webkit-slider-runnable-track,
+#mobile-live-console input[type=range]::-webkit-slider-runnable-track {
+  background:linear-gradient(#11190f,#5b5e46);border-color:#14180e;
+}
+.app .control input[type=range]::-webkit-slider-thumb,
+#fx-rack input[type=range]::-webkit-slider-thumb,
+#v2-command-center input[type=range]::-webkit-slider-thumb,
+#mobile-live-console input[type=range]::-webkit-slider-thumb {
+  border-color:#f6ecd2;
+  background:linear-gradient(90deg,#a69e87,#e4dcc7 39%,#746a57 47%,#efe5cf 56%,#9e947d);
+}
+.app .control input[type=range]::-moz-range-track,#fx-rack input[type=range]::-moz-range-track,
+#v2-command-center input[type=range]::-moz-range-track,#mobile-live-console input[type=range]::-moz-range-track {
+  background:linear-gradient(#11190f,#5b5e46);border-color:#14180e;
+}
+.app .control input[type=range]::-moz-range-thumb,#fx-rack input[type=range]::-moz-range-thumb,
+#v2-command-center input[type=range]::-moz-range-thumb,#mobile-live-console input[type=range]::-moz-range-thumb {
+  border-color:#f6ecd2;background:linear-gradient(90deg,#a69e87,#e4dcc7 39%,#746a57 47%,#efe5cf 56%,#9e947d);
+}
+#mobile-live-console {
+  --ml2-white:var(--ga3-cream);--ml2-label:var(--ga3-muted);--ml2-plate:var(--ga3-gunmetal);
+  --ml2-glass:var(--ga3-led);
+  background:var(--ga3-gunmetal);border-color:#a49b84;
+}
+#mobile-live-console .ml-header,#mobile-live-console .ml-block {
+  background:var(--ga3-gunmetal);border-color:#8b8977 #494d42 #22291f;
+}
+#mobile-live-console .ml-range,#mobile-live-console .ml-port select {
+  background:var(--ga3-blackplate);color:var(--ga3-cream);border-color:#777b64;
+}
+#mobile-live-console .ml-play {
+  background:var(--ga3-cap);color:#2e2515;border-color:#fff5d5;
+  box-shadow:inset 0 -5px 0 #b19d72,0 4px 0 #493923;
+}
+#mobile-live-console .ml-play[data-playing=true] {background:linear-gradient(#ffe1a3,#d78b40);color:#291b0b;border-color:#fff0c3;}
+#mobile-live-console .ml-play:disabled {background:#4b4e40;color:#e3ddc8;border-color:#898b71;}
+#mobile-live-console .ml-scene[data-state=ready] {background:var(--ga3-cap);color:#343323;border-color:#f9edcd;}
+#mobile-live-console .ml-scene[data-state=active] {background:linear-gradient(#ffe1ab,#e4a160);color:#33210b;border:2px solid #fff0c6;}
+#mobile-live-console .ml-scene[data-state=queued] {background:linear-gradient(#c9f8e7,#8ed1c0);color:#16392e;border:2px dashed #dffff3;}
+#mobile-live-console .ml-scene[data-state=empty],#mobile-live-console .ml-scene[data-state=missing] {
+  background:var(--ga3-blackplate);color:var(--ga3-muted);border-color:#737a67;
+}
+#mobile-live-console .ml-status,#mobile-live-console .ml-block[aria-label=Transport]>p[role=status]{
+  background:var(--ga3-led);color:#ffe6ad;border-color:#1e150b;
+}
+.ga-learn-panel,#song-inspection {
+  min-width:0;background:var(--ga3-gunmetal);border:1px solid #858a79;
+  border-radius:5px;box-shadow:var(--ga3-edge);color:var(--ga3-cream);
+}
+#song-inspection {
+  max-width:1480px;margin:18px auto 0;padding:clamp(12px,2vw,18px);
+  overflow-wrap:anywhere;scroll-margin-top:12px;
+}
+#song-inspection > summary {color:var(--ga3-cream);min-height:44px;}
+#song-inspection h2,#song-inspection h3,#song-inspection label {color:var(--ga3-cream);}
+#song-inspection section,#song-inspection .window {background:var(--ga3-blackplate);border-color:#7c806e;box-shadow:inset 0 1px 0 #fff1;}
+#song-inspection .window h3 {color:var(--ga3-cream);}
+#song-inspection .warning {border-left-color:var(--ga3-amber);}
+#song-inspection input[type=checkbox] {accent-color:var(--ga3-amber);}
+#song-inspection p,#song-inspection small {color:var(--ga3-muted);}
+#song-inspection progress {width:100%;accent-color:var(--ga3-amber);}
+#song-inspection input[type=file] {max-width:100%;color:var(--ga3-cream);}
+#song-inspection button {min-height:44px;background:var(--ga3-bakelite);color:var(--ga3-cream);border-color:#a19f88;}
+#song-inspection .table-wrap,#song-inspection .inspection-table-wrap {overflow-x:auto;max-width:100%;}
+#song-inspection table {max-width:100%;border-collapse:collapse;font-size:13px;}
+#song-inspection th,#song-inspection td {padding:6px;border:1px solid #777c6b;overflow-wrap:anywhere;}
+#song-inspection th {background:#23271f;color:#f0e2c1;}
+#song-inspection tr:nth-child(even) {background:#32392d;}
+.app button:focus-visible,.app select:focus-visible,.app input:focus-visible,
+#fx-rack button:focus-visible,#fx-rack input:focus-visible,#fx-rack select:focus-visible,
+#song-inspection button:focus-visible,#song-inspection input:focus-visible,#song-inspection select:focus-visible,#song-inspection summary:focus-visible,
+#v2-command-menu button:focus-visible,#mobile-live-console button:focus-visible {outline:3px solid #fff0b3;outline-offset:3px;}
+@media(max-width:760px){
+  .app::before,.app::after {width:4px;border-radius:3px;}
+  .app::before {left:-4px;}.app::after {right:-4px;}
+  .machine-brand {padding:6px;}
+  .machine-brand h1 {font-size:clamp(22px,6.6vw,31px);}
+  .machine-kicker,.machine-brand p {font-size:9px;letter-spacing:.045em;}
+  .transport > button,.transport select,.tabs button,#song-inspection button {min-height:44px;}
+  #song-inspection {padding:10px;}
+  #song-inspection input[type=file] {font-size:14px;}
+}
+@media(max-width:390px){
+  .machine-brand-main {gap:8px;}
+  .machine-mark {width:48px;height:48px;}
+  .machine-brand h1 {font-size:clamp(20px,6.3vw,25px);}
+  .v2-mode-bar a,.v2-mode-bar #mobile-live-open {min-width:76px;}
+  #v2-command-center .v2-cc-group {flex-basis:88px;}
+}
+@media(prefers-reduced-motion:reduce){
+  .app button,#fx-rack button,#song-inspection button,#mobile-live-console button {transition:none!important;}
+}
+@media(forced-colors:active){
+  .app::before,.app::after {background:Canvas;border-color:CanvasText;box-shadow:none;}
+  #drumLanes .step.on,#bassGrid .step.on,#polyLanes .step.on {border:3px solid Highlight;}
+  #drumLanes .step.playhead,#bassGrid .step.playhead,#polyLanes .step.playhead {outline:2px dashed Highlight;}
+  .tabs button.active,#v2-command-center .v2-cc-group[aria-pressed=true] {border:3px solid Highlight;}
+  #mobile-live-console .ml-scene[data-state=queued] {border:3px dashed Highlight;}
+}
+/* V3 cabinet: the controls sit in metal trays inset into a walnut case. */
+.topbar {
+  background:var(--ga3-veneer)!important;
+  border-color:#a66b42 #492d1b #352017!important;
+  box-shadow:inset 0 1px 0 #f1c89d50,inset 0 -3px 0 #28180e,0 5px 0 #1b150e,0 10px 20px #0007;
+}
+@media(min-width:761px){
+  .app::before,.app::after {width:16px;}
+  .app::before{left:-16px}.app::after{right:-16px}
+}
