@@ -20,30 +20,64 @@
 
   function getPatches() {
     try {
-      return JSON.parse(localStorage.getItem(STORAGE_KEY) || '{}');
-    } catch (e) {
-      return {};
+      const raw = localStorage.getItem(STORAGE_KEY);
+      const data = raw === null ? {} : JSON.parse(raw);
+      if (!data || typeof data !== 'object' || Array.isArray(data)) return null;
+      return Object.assign(Object.create(null), data);
+    } catch {
+      return null;
     }
   }
 
-  function setPatches(obj) {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(obj));
+  function setPatches(obj, selectedName = '') {
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(obj));
+    } catch {
+      alert('Patch changes could not be saved. Check browser storage.');
+      return;
+    }
+    refreshDropdown(selectedName);
   }
 
   function refreshDropdown(selectedName = '') {
     const patches = getPatches();
+    if (!patches) {
+      sel.replaceChildren(new Option('Patch storage unavailable', ''));
+      return;
+    }
     const names = Object.keys(patches);
-    sel.innerHTML = '<option value="">-- User Patches (' + names.length + ') --</option>' +
-      names.map(n => `<option value="${n.replace(/"/g, '&quot;')}" ${n === selectedName ? 'selected' : ''}>${n}</option>`).join('');
+    sel.replaceChildren(new Option('-- User Patches (' + names.length + ') --', ''));
+    for (const name of names) sel.add(new Option(name, name));
+    sel.value = selectedName;
+  }
+
+  function validPatch(p) {
+    const sequence = (values, size, max = 127) => Array.isArray(values) && values.length === size &&
+      values.every(v => Number.isInteger(v) && v >= 0 && v <= max);
+    const controls = ['bpm', 'swing', 'hatGhostVel', 'kickAccVel', 'cutoff', 'res', 'drive'];
+    return p && controls.every(id => {
+      const input = document.getElementById(id);
+      const value = p[id];
+      return ['string', 'number'].includes(typeof value) &&
+        Number(value) >= Number(input.min) && Number(value) <= Number(input.max);
+    }) && ['square', 'sawtooth'].includes(p.waveType) &&
+      Array.isArray(p.laneState) && p.laneState.length === laneState.length &&
+      p.laneState.every(l => l && sequence(l.steps, 16)) &&
+      sequence(p.bassSteps, 16) && sequence(p.bassAcc, 16, 1) && sequence(p.bassSld, 16, 1) &&
+      Array.isArray(p.polyLanes) && p.polyLanes.length === POLY_LANES.length &&
+      p.polyLanes.every(l => l && l.len > 0 && sequence(l.steps, l.len) &&
+        Array.isArray(l.scale) && l.scale.length > 0 && l.scale.every(Number.isFinite) &&
+        ['pluck', 'fm', 'chord', 'acidhigh', 'perc'].includes(l.sound));
   }
 
   saveBtn.onclick = () => {
-    const defaultName = sel.value || ('Patch ' + (Object.keys(getPatches()).length + 1));
+    const patches = getPatches();
+    if (!patches) return alert('Cannot read patch storage. No changes saved.');
+    const defaultName = sel.value || ('Patch ' + (Object.keys(patches).length + 1));
     const name = prompt('Enter a name for this patch:', defaultName);
     if (!name || !name.trim()) return;
     const cleanName = name.trim();
 
-    const patches = getPatches();
     patches[cleanName] = {
       bpm: document.getElementById('bpm').value,
       swing: document.getElementById('swing').value,
@@ -65,15 +99,20 @@
         mute: p.mute, solo: p.solo, color: p.color, scale: [...p.scale]
       }))
     };
-    setPatches(patches);
-    refreshDropdown(cleanName);
+    if (!validPatch(patches[cleanName])) return alert('Invalid patch settings. Nothing saved.');
+    setPatches(patches, cleanName);
   };
 
   sel.onchange = () => {
     const name = sel.value;
     if (!name) return;
-    const p = getPatches()[name];
-    if (!p) return;
+    const patches = getPatches();
+    const p = patches && patches[name];
+    if (!validPatch(p)) {
+      sel.value = '';
+      return alert('Cannot load patch. Current settings unchanged.');
+    }
+    last303Freq = null;
 
     document.getElementById('bpm').value = p.bpm;
     document.getElementById('bpmVal').textContent = p.bpm;
@@ -121,9 +160,9 @@
     if (!name) return;
     if (!confirm('Delete patch "' + name + '"?')) return;
     const patches = getPatches();
+    if (!patches) return alert("Cannot read patch storage. Nothing deleted.");
     delete patches[name];
     setPatches(patches);
-    refreshDropdown();
   };
 
   refreshDropdown();
