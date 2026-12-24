@@ -19,7 +19,7 @@
         m: (typeof bassMute !== 'undefined' && bassMute) ? 1 : 0,
         n: (typeof bassSteps !== 'undefined') ? [...bassSteps] : [],
         a: (typeof bassAcc !== 'undefined') ? bassAcc.join('') : '',
-        sl: (typeof bassSlide !== 'undefined') ? bassSlide.join('') : ''
+        sl: (typeof bassSld !== 'undefined') ? bassSld.join('') : ''
       },
       p: (typeof POLY_LANES !== 'undefined') ? POLY_LANES.map(pl => ({
         l: pl.len,
@@ -90,8 +90,8 @@
         if (typeof st.b.a === 'string' && typeof bassAcc !== 'undefined') {
           bassAcc = st.b.a.split('').map(c => Number(c) ? 1 : 0);
         }
-        if (typeof st.b.sl === 'string' && typeof bassSlide !== 'undefined') {
-          bassSlide = st.b.sl.split('').map(c => Number(c) ? 1 : 0);
+        if (typeof st.b.sl === 'string' && typeof bassSld !== 'undefined' && /^[01]{16}$/.test(st.b.sl)) {
+          bassSld = st.b.sl.split('').map(c => Number(c) ? 1 : 0);
         }
       }
 
