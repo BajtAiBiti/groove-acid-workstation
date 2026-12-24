@@ -97,6 +97,11 @@
     .hidden { display: none; }
   </style>
   <link rel="stylesheet" href="workstation.css" />
+  <link rel="stylesheet" href="mobile-live.css" />
+  <link rel="stylesheet" href="learn-mode.css" />
+  <link rel="manifest" href="app.webmanifest" />
+  <link rel="apple-touch-icon" href="app-icon-192.png" />
+  <meta name="theme-color" content="#1b1e20" />
 </head>
 <body>
 <div class="app">
@@ -137,6 +142,7 @@
       <a href="#webMidiBar">MIDI</a>
       <a href="#masteringBar">Master</a>
       <a href="#fx-rack">FX rack</a>
+      <a href="#learn-mode">Learn</a>
     </nav>
   </div>
 
@@ -209,7 +215,10 @@
     <a href="#workstation-console">Return to console ↑</a>
   </header>
 </section>
-    <script src="drums.js"></script>
+<section id="learn-mode" data-ga-learn aria-label="Learn Mode"></section>
+  <script src="mode-integration.js"></script>
+  <script src="mobile-live.js"></script>
+  <script src="drums.js"></script>
   <script src="bass.js"></script>
   <script src="poly.js"></script>
   <script src="audio.js"></script>
@@ -248,6 +257,8 @@
   <script src="xy-pad.js"></script>
   <script src="setlist.js"></script>
   <script src="parkour-mandelbrot.js"></script>
+  <script src="learn-mode.js"></script>
+  <script src="offline.js"></script>
 </body>
 </html>
 

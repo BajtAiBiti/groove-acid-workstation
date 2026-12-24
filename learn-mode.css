@@ -1,0 +1,35 @@
+/* Learn Mode uses scoped presentation; no global workstation overrides. */
+.ga-learn-panel {
+  background:var(--panel,#171b24); color:var(--text,#eef2f7);
+  border:1px solid var(--border,#2c3446); border-radius:12px;
+  padding:clamp(12px,2.4vw,24px); display:grid; gap:14px; min-width:0;
+}
+.ga-learn-panel * {box-sizing:border-box}
+.ga-learn-panel h2,.ga-learn-panel h3,.ga-learn-panel h4,.ga-learn-panel p {margin:0}
+.ga-learn-panel h2 {font-size:clamp(1.3rem,3vw,2rem)}
+.ga-learn-panel h3 {font-size:1.2rem}
+.ga-learn-panel h4 {font-size:.95rem;color:var(--accent-2,#22d3ee)}
+.ga-learn-panel p {line-height:1.55;overflow-wrap:anywhere}
+.ga-learn-header,.ga-learn-lesson,.ga-learn-reference {display:grid;gap:10px;min-width:0}
+.ga-learn-kicker {font:700 .72rem/1.3 system-ui,sans-serif;letter-spacing:.13em;color:var(--accent,#ff6a2b)}
+.ga-learn-controls {display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;min-width:0}
+.ga-learn-controls label,.ga-learn-reference label {display:grid;gap:5px;font-weight:600;min-width:0}
+.ga-learn-panel select,.ga-learn-panel input {max-width:100%;min-width:0}
+.ga-learn-counter,.ga-learn-track-note,.ga-learn-status {color:var(--muted,#98a3b8);font-size:.88rem}
+.ga-learn-lesson {background:var(--panel-2,#1f2532);padding:clamp(12px,2vw,18px);border:1px solid var(--border,#2c3446);border-radius:8px}
+.ga-learn-quiz {border:1px solid var(--border,#2c3446);border-radius:8px;display:grid;gap:8px;min-width:0;padding:12px;margin:0}
+.ga-learn-quiz legend {font-weight:600;max-width:100%;overflow-wrap:anywhere}
+.ga-learn-button {white-space:normal;text-align:left;overflow-wrap:anywhere;min-height:44px}
+.ga-learn-button[aria-pressed="true"] {outline:2px solid var(--accent-2,#22d3ee);outline-offset:1px}
+.ga-learn-button:focus-visible,.ga-learn-panel select:focus-visible,.ga-learn-panel input:focus-visible {outline:3px solid var(--accent-2,#22d3ee);outline-offset:2px}
+.ga-learn-button:disabled {opacity:.55;cursor:not-allowed}
+.ga-learn-feedback {min-height:1.25em;color:var(--text,#eef2f7)}
+.ga-learn-reference {border:1px dashed var(--border,#2c3446);border-radius:8px;padding:12px}
+.ga-learn-reference output {overflow-wrap:anywhere;color:var(--accent-2,#22d3ee)}
+.ga-learn-target {outline:3px solid var(--accent-2,#22d3ee)!important;outline-offset:4px}
+@media (max-width:650px) {
+  .ga-learn-controls>* {flex:1 1 100%;min-width:0}
+  .ga-learn-controls select {width:100%}
+}
+
+#learn-mode { max-width:1480px; margin:18px auto 0; scroll-margin-top:12px; }
