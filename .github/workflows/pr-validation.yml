@@ -1,0 +1,79 @@
+name: PR validation
+
+on:
+  pull_request:
+    branches: [main]
+    types: [opened, synchronize, reopened]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pr-validation-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  validate:
+    if: github.event.repository.private == false
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 2
+
+      # A pull_request checkout is the test merge. Its first parent is the base.
+      - name: Check changed lines
+        run: git diff --check HEAD^1 HEAD
+
+      - name: Validate script references and JavaScript syntax
+        shell: python
+        run: |
+          import subprocess
+          from html.parser import HTMLParser
+          from pathlib import Path
+          from urllib.parse import unquote, urlsplit
+
+          root = Path.cwd()
+          files = subprocess.check_output(["git", "ls-files", "-z"]).decode().split("\0")
+          tracked = set()
+          for name in filter(None, files):
+              path = root / name
+              if path.is_symlink() or not path.is_file():
+                  raise SystemExit(f"Expected a regular tracked file: {name!r}")
+              tracked.add(path)
+
+          entry = root / "index.html"
+          if entry not in tracked:
+              raise SystemExit("Missing index.html")
+
+          scripts = set()
+
+          class Scripts(HTMLParser):
+              def handle_starttag(self, tag, attrs):
+                  if tag == "base":
+                      raise SystemExit("Expected index.html relative URLs without a base tag")
+                  if tag != "script" or "src" not in dict(attrs):
+                      return
+                  src = (dict(attrs)["src"] or "").strip()
+                  url = urlsplit(src)
+                  if url.scheme or url.netloc:
+                      raise SystemExit(f"Expected a local script: {src!r}")
+                  path = (root / unquote(url.path).lstrip("/")).resolve()
+                  if not path.is_relative_to(root) or path not in tracked:
+                      raise SystemExit(f"Missing or outside checkout: {src!r}")
+                  if path in scripts:
+                      raise SystemExit(f"Duplicate script: {src!r}")
+                  scripts.add(path)
+
+          parser = Scripts()
+          parser.feed(entry.read_text(encoding="utf-8"))
+          parser.close()
+          if not scripts:
+              raise SystemExit("No script imports found")
+
+          sources = scripts | {p for p in tracked if p.suffix.lower() == ".js"}
+          for path in sorted(sources):
+              subprocess.run(["node", "--check", str(path)], check=True)
+          print(f"Checked {len(scripts)} imports and {len(sources)} JavaScript files")
