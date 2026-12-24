@@ -96,10 +96,26 @@
     .hint { font-size: 11px; color: var(--muted); }
     .hidden { display: none; }
   </style>
+  <link rel="stylesheet" href="workstation.css" />
 </head>
 <body>
 <div class="app">
-  <div class="topbar">
+  <div class="topbar" id="workstation-console">
+    <header class="machine-brand">
+      <div class="machine-brand-main">
+        <div class="machine-mark" aria-hidden="true">G<span>&amp;</span>A</div>
+        <div>
+          <div class="machine-kicker">GROOVE ENGINE / MODEL 07</div>
+          <h1>Groove <span>&amp;</span> Acid</h1>
+          <p>LIVE PERFORMANCE WORKSTATION</p>
+        </div>
+      </div>
+      <div class="machine-plate" aria-label="Workstation v7">
+        <span class="machine-plate-line">RHYTHM · ACID · POLYMETER</span>
+        <span class="machine-plate-number">GA-07</span>
+        <span class="machine-plate-line">DIGITAL INSTRUMENT</span>
+      </div>
+    </header>
     <div class="transport">
       <button id="playBtn" class="primary">Play</button>
       <label class="control">BPM <input id="bpm" type="range" min="105" max="155" value="122" /><span id="bpmVal">122</span></label>
@@ -107,14 +123,25 @@
       <label class="control">Vol <input id="vol" type="range" min="0" max="100" value="75" /></label>
       <button id="midiBtn">Export .mid</button>
     </div>
-    <div class="tabs">
-      <button data-tab="drums" class="active">1. Drum Grooves (28)</button>
-      <button data-tab="acid">2. 303 & Funk Bass (20)</button>
-      <button data-tab="poly">3. Multi-Polymeter & ABAC</button>
+    <div class="tabs" id="workstation-tabs" aria-label="Instrument modules">
+      <button data-tab="drums" class="active">01 / DRUMS <small>28 presets</small></button>
+      <button data-tab="acid">02 / ACID &amp; BASS <small>20 presets</small></button>
+      <button data-tab="poly">03 / POLYMETER <small>ABAC</small></button>
     </div>
+    <nav class="machine-jumps" aria-label="Rack navigation">
+      <span>RACK ACCESS</span>
+      <a href="#workstation-tabs">Sequencer</a>
+      <a href="#patternDock">Scenes</a>
+      <a href="#songArrangerDock">Arranger</a>
+      <a href="#djFxStrip">Performance</a>
+      <a href="#webMidiBar">MIDI</a>
+      <a href="#masteringBar">Master</a>
+      <a href="#fx-rack">FX rack</a>
+    </nav>
   </div>
 
   <section id="tab-drums" class="panel">
+    <div class="module-title"><div><span class="module-number">01 / RHYTHM</span><h2>DRUM COMPUTER</h2></div><span class="module-meta">16 STEPS PER BAR</span></div>
     <div class="row" style="justify-content:space-between">
       <div class="row">
         <label class="control">Drum Preset <select id="drumPreset"></select></label>
@@ -134,6 +161,7 @@
   </section>
 
   <section id="tab-acid" class="panel hidden">
+    <div class="module-title"><div><span class="module-number">02 / ACID</span><h2>MONO BASS SYNTH</h2></div><span class="module-meta">PITCH · ACCENT · SLIDE</span></div>
     <div class="row">
       <label class="control">303 / Bass Preset <select id="bassPreset"></select></label>
       <label class="control">Wave <select id="waveType"><option value="sawtooth">Saw</option><option value="square">Square</option></select></label>
@@ -150,6 +178,7 @@
   </section>
 
   <section id="tab-poly" class="panel hidden">
+    <div class="module-title"><div><span class="module-number">03 / SYNTH</span><h2>POLYMETRIC SEQUENCER</h2></div><span class="module-meta">ABAC / ABAD</span></div>
     <div class="row" style="justify-content:space-between">
       <div class="row">
         <label class="control">Song Polymeter Preset <select id="polyPreset"></select></label>
@@ -174,6 +203,12 @@
     <div class="advisor" id="clutterAdvisor"></div>
   </section>
 </div>
+<section id="fx-rack" class="machine-rack" aria-labelledby="fx-rack-title">
+  <header class="rack-heading">
+    <div><span class="module-number">04 / EXPANSION</span><h2 id="fx-rack-title">PERFORMANCE FX RACK</h2></div>
+    <a href="#workstation-console">Return to console ↑</a>
+  </header>
+</section>
     <script src="drums.js"></script>
   <script src="bass.js"></script>
   <script src="poly.js"></script>

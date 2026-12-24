@@ -102,7 +102,7 @@
 
     // Strategy 1: Look for DOM rows inside Tab 1 / Drum Grid
     const tab1 =
-      document.querySelector('#tab-1, #tab-drums, [data-tab="drums"], [data-tab="1"], .drum-section, #drum-grid') ||
+      document.querySelector('#tab-drums, #tab-1, .drum-section, #drum-grid') ||
       document;
 
     const rowCandidates = tab1.querySelectorAll(
@@ -393,7 +393,7 @@
 
     // Mount directly inside Tab 1 (Drum Grooves) if present, otherwise fallback to main container
     const tab1Container =
-      document.querySelector('#tab-1, #tab-drums, [data-tab-content="1"], [data-tab="drums"], .drum-panel, #drum-section') ||
+      document.querySelector('#tab-drums, #tab-1, [data-tab-content="1"], .drum-panel, #drum-section') ||
       document.querySelector('main, .container, body');
     tab1Container.appendChild(panel);
 
