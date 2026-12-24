@@ -9,9 +9,13 @@ import os from 'node:os';
 const root=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'..');
 const MIME={'.html':'text/html; charset=utf-8','.js':'application/javascript; charset=utf-8',
  '.css':'text/css; charset=utf-8','.svg':'image/svg+xml','.png':'image/png','.webmanifest':'application/manifest+json'};
+let serverOffline=false, serverRequests=0, serverPaths=[];
 const http=createServer(async(req,res)=>{
+ serverRequests++;
+ if(serverOffline){res.writeHead(503,{'content-type':'text/plain'});res.end('Offline QA');return;}
  try{
   const url=new URL(req.url,'http://127.0.0.1');
+  if(serverPaths.length<60)serverPaths.push(url.pathname);
   const rel=decodeURIComponent(url.pathname).replace(/^\//,'')||'index.html';
   // Serve only the explicit static application file types, never hidden files or directories.
   if(!/^[a-zA-Z0-9][a-zA-Z0-9_.-]*$/.test(rel)||rel.includes('..')||
@@ -36,8 +40,8 @@ try {
  proc=spawn(chrome,['--headless=new','--no-sandbox','--disable-dev-shm-usage',
  '--disable-background-networking','--disable-component-update','--disable-sync','--no-first-run',
  '--no-default-browser-check','--disable-extensions','--mute-audio','--remote-debugging-port=0',
- '--remote-debugging-address=127.0.0.1','--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE localhost',
- '--user-data-dir='+temp,'about:blank'],{stdio:['ignore','ignore','pipe']});
+ '--remote-debugging-address=127.0.0.1','--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE localhost, EXCLUDE 127.0.0.1',
+ '--no-proxy-server','--user-data-dir='+temp,'about:blank'],{stdio:['ignore','ignore','pipe']});
  proc.stderr.on('data',bytes=>{if(errors.length<8)errors.push(bytes.toString().slice(0,300));});
  let spawnError=null;proc.on('error',e=>{spawnError=e;});
  let active;
@@ -105,8 +109,14 @@ try {
  HTMLMediaElement.prototype.play=noAudio;
  `});
  await dims(1440,900,false);
- await send('Page.navigate',{url:origin+'/index.html'});
- await waitFor("document.readyState==='complete' && document.querySelectorAll('#drumLanes .step').length>0 && !!document.querySelector('#mobile-live-open') && !!document.querySelector('#learn-mode .ga-learn-panel')",'all modules ready');
+ const nav=await send('Page.navigate',{url:origin+'/index.html'});
+ if(nav.errorText)throw Error('Local navigation failed: '+nav.errorText);
+ try { await waitFor("document.readyState==='complete' && document.querySelectorAll('#drumLanes .step').length>0 && !!document.querySelector('#mobile-live-open') && !!document.querySelector('#learn-mode .ga-learn-panel')",'all modules ready');
+ } catch(error) {
+   const state=await evalJs("({ready:document.readyState,title:document.title,drumSteps:document.querySelectorAll('#drumLanes .step').length,mobile:!!document.querySelector('#mobile-live-open'),learn:!!document.querySelector('#learn-mode .ga-learn-panel'),scripts:document.scripts.length,audioAttempts:window.__gaAudioAttempts})");
+   console.log('Startup diagnosis:',JSON.stringify({state,serverRequests,serverPaths,exceptions:exceptions.slice(0,8),blocked:blocked.slice(0,4)}));
+   throw error;
+ }
  assert.equal(await evalJs("document.querySelector('#drum-euclid-panel')?.parentElement?.id"),'tab-drums');
  assert.equal(await evalJs("document.querySelectorAll('#fx-rack > [id]').length"),4);
  assert.equal(await evalJs("document.documentElement.scrollWidth<=innerWidth+2"),true,'desktop overflow');
@@ -148,6 +158,7 @@ try {
  await waitFor("Boolean(navigator.serviceWorker.controller)&&document.readyState==='complete'&&!!document.querySelector('#learn-mode .ga-learn-panel')",'service worker controls reload',20000);
  // Allow local SW cache handling: Fetch interception can otherwise stall service-worker requests.
  await send('Fetch.disable');
+ serverOffline=true; // Explicitly refuse origin responses as well as browser network emulation.
  await send('Network.emulateNetworkConditions',{offline:true,latency:0,downloadThroughput:0,uploadThroughput:0});
  await send('Page.reload',{ignoreCache:false});
  await waitFor("document.readyState==='complete'&&!!document.querySelector('#mobile-live-open')&&!!document.querySelector('#learn-mode .ga-learn-panel')",'offline reload from cache',15000);
