@@ -38,8 +38,8 @@
         <button id="eqResetBtn" style="padding:3px 7px;font-size:11px;">Flat EQ</button>
       </div>
       <div class="row" style="gap:8px;">
-        <label class="control" title="Brickwall Master Limiter Ceiling">
-          Ceiling
+        <label class="control" title="Master safety compressor threshold; not absolute peak ceiling">
+          Threshold
           <input id="limCeiling" type="range" min="-12" max="0" step="0.5" value="-1.0" style="width:72px;accent-color:#ef4444;" />
           <span id="limCeilingVal" style="min-width:38px;">-1.0dB</span>
         </label>
@@ -60,138 +60,51 @@
       app.appendChild(bar);
     }
 
-    let lowShelf = null;
-    let midPeak = null;
-    let highShelf = null;
-    let brickLimiter = null;
-    let wired = false;
-
-    function fmtDb(v) {
-      const n = Number(v);
-      return (n > 0 ? '+' : '') + n.toFixed(1) + 'dB';
+    // The central mixer owns every master node and the single destination
+    // connection. This module owns only legacy EQ/limiter controls.
+    const mixer=()=>window.GrooveMixer;
+    function fmtDb(value) {
+      const n=Number(value);return (n>0?"+":"")+n.toFixed(1)+"dB";
     }
-
-    function fmtFreq(hz) {
-      const n = Number(hz);
-      return n >= 1000 ? (n / 1000).toFixed(1) + 'kHz' : n + 'Hz';
+    function fmtFreq(value) {
+      const n=Number(value);return n>=1000?(n/1000).toFixed(1)+"kHz":n+"Hz";
     }
-
-    function ensureMasteringChain() {
-      if (wired || typeof ctx === 'undefined' || !ctx || typeof masterGain === 'undefined' || !masterGain) return;
-
-      lowShelf = ctx.createBiquadFilter();
-      lowShelf.type = 'lowshelf';
-      lowShelf.frequency.value = 85;
-      lowShelf.gain.value = Number(document.getElementById('eqLowGain').value);
-
-      midPeak = ctx.createBiquadFilter();
-      midPeak.type = 'peaking';
-      midPeak.frequency.value = Number(document.getElementById('eqMidFreq').value);
-      midPeak.gain.value = Number(document.getElementById('eqMidGain').value);
-      midPeak.Q.value = Number(document.getElementById('eqMidQ').value);
-
-      highShelf = ctx.createBiquadFilter();
-      highShelf.type = 'highshelf';
-      highShelf.frequency.value = 7500;
-      highShelf.gain.value = Number(document.getElementById('eqHighGain').value);
-
-      brickLimiter = ctx.createDynamicsCompressor();
-      brickLimiter.threshold.value = Number(document.getElementById('limCeiling').value);
-      brickLimiter.knee.value = 0;       // Hard brickwall knee
-      brickLimiter.ratio.value = 20;     // Brickwall 20:1 limiting
-      brickLimiter.attack.value = 0.002; // 2ms fast transient catch
-      brickLimiter.release.value = 0.09; // 90ms clean recovery
-
-      // Safely insert EQ -> Brickwall Limiter before ctx.destination without breaking analyser or recorder taps
-      try {
-        masterGain.disconnect(ctx.destination);
-      } catch (e) {}
-
-      masterGain.connect(lowShelf);
-      lowShelf.connect(midPeak);
-      midPeak.connect(highShelf);
-      highShelf.connect(brickLimiter);
-      brickLimiter.connect(ctx.destination);
-
-      wired = true;
-      startGrMeter();
+    const bindings=[
+      ["eqLowGain","low","eqLowVal",fmtDb],
+      ["eqMidFreq","midHz","eqMidFreqVal",fmtFreq],
+      ["eqMidGain","mid","eqMidGainVal",fmtDb],
+      ["eqMidQ","midQ","eqMidQVal",value=>Number(value).toFixed(1)],
+      ["eqHighGain","high","eqHighVal",fmtDb],
+      ["limCeiling","ceiling","limCeilingVal",fmtDb]
+    ];
+    for(const [id,key,labelId,format] of bindings){
+      const el=document.getElementById(id),label=document.getElementById(labelId);
+      if(!el||!label)continue;
+      el.addEventListener("input",()=>{
+        const value=Number(el.value);
+        if(!Number.isFinite(value))return;
+        label.textContent=format(value);
+        mixer()?.configureMaster({[key]:value});
+      });
+      // Initialize state before an audio context exists; never start audio.
+      mixer()?.configureMaster({[key]:Number(el.value)});
     }
-
-    function startGrMeter() {
-      const grFill = document.getElementById('limGrFill');
-      const grText = document.getElementById('limGrText');
-      function updateGr() {
-        if (brickLimiter && grFill && grText) {
-          const red = Math.abs(Math.min(0, brickLimiter.reduction || 0));
-          const pct = Math.min(100, (red / 12) * 100);
-          grFill.style.width = pct + '%';
-          grText.textContent = '-' + red.toFixed(1) + 'dB';
-        }
-        requestAnimationFrame(updateGr);
+    document.getElementById("eqResetBtn").onclick=()=>{
+      const resets={eqLowGain:0,eqMidFreq:1100,eqMidGain:0,eqMidQ:1.4,eqHighGain:0};
+      for(const [id,value] of Object.entries(resets)){
+        const el=document.getElementById(id);
+        if(el){el.value=value;el.dispatchEvent(new Event("input",{bubbles:true}));}
       }
+    };
+    const grFill=document.getElementById("limGrFill"),grText=document.getElementById("limGrText");
+    function updateGr(){
+      const reduction=Number(mixer()?.reduction()??0);
+      const red=Number.isFinite(reduction)?Math.abs(Math.min(0,reduction)):0;
+      if(grFill)grFill.style.width=Math.min(100,red/12*100)+"%";
+      if(grText)grText.textContent="-"+red.toFixed(1)+"dB";
       requestAnimationFrame(updateGr);
     }
-
-    // Hook into tick and playBtn so mastering chain engages automatically on first audio start
-    const origTick = window.tick;
-    if (typeof origTick === 'function') {
-      window.tick = function () {
-        ensureMasteringChain();
-        origTick();
-      };
-    }
-    const playBtn = document.getElementById('playBtn');
-    if (playBtn) {
-      playBtn.addEventListener('click', () => setTimeout(ensureMasteringChain, 15));
-    }
-
-    // Bind live UI controls
-    document.getElementById('eqLowGain').oninput = (e) => {
-      ensureMasteringChain();
-      document.getElementById('eqLowVal').textContent = fmtDb(e.target.value);
-      if (lowShelf && ctx) lowShelf.gain.setTargetAtTime(Number(e.target.value), ctx.currentTime, 0.02);
-    };
-    document.getElementById('eqMidFreq').oninput = (e) => {
-      ensureMasteringChain();
-      document.getElementById('eqMidFreqVal').textContent = fmtFreq(e.target.value);
-      if (midPeak && ctx) midPeak.frequency.setTargetAtTime(Number(e.target.value), ctx.currentTime, 0.02);
-    };
-    document.getElementById('eqMidGain').oninput = (e) => {
-      ensureMasteringChain();
-      document.getElementById('eqMidGainVal').textContent = fmtDb(e.target.value);
-      if (midPeak && ctx) midPeak.gain.setTargetAtTime(Number(e.target.value), ctx.currentTime, 0.02);
-    };
-    document.getElementById('eqMidQ').oninput = (e) => {
-      ensureMasteringChain();
-      document.getElementById('eqMidQVal').textContent = Number(e.target.value).toFixed(1);
-      if (midPeak && ctx) midPeak.Q.setTargetAtTime(Number(e.target.value), ctx.currentTime, 0.02);
-    };
-    document.getElementById('eqHighGain').oninput = (e) => {
-      ensureMasteringChain();
-      document.getElementById('eqHighVal').textContent = fmtDb(e.target.value);
-      if (highShelf && ctx) highShelf.gain.setTargetAtTime(Number(e.target.value), ctx.currentTime, 0.02);
-    };
-    document.getElementById('limCeiling').oninput = (e) => {
-      ensureMasteringChain();
-      document.getElementById('limCeilingVal').textContent = fmtDb(e.target.value);
-      if (brickLimiter && ctx) brickLimiter.threshold.setTargetAtTime(Number(e.target.value), ctx.currentTime, 0.02);
-    };
-
-    document.getElementById('eqResetBtn').onclick = () => {
-      const resets = [
-        ['eqLowGain', 0, 'eqLowVal', '0.0dB'],
-        ['eqMidFreq', 1100, 'eqMidFreqVal', '1.1kHz'],
-        ['eqMidGain', 0, 'eqMidGainVal', '0.0dB'],
-        ['eqMidQ', 1.4, 'eqMidQVal', '1.4'],
-        ['eqHighGain', 0, 'eqHighVal', '0.0dB']
-      ];
-      resets.forEach(([id, val, lblId, txt]) => {
-        const el = document.getElementById(id);
-        const lbl = document.getElementById(lblId);
-        if (el) { el.value = val; el.dispatchEvent(new Event('input')); }
-        if (lbl) lbl.textContent = txt;
-      });
-    };
+    requestAnimationFrame(updateGr);
   }
 
   if (document.readyState === 'loading') {

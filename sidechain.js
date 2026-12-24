@@ -33,70 +33,23 @@
       depthVal.textContent = e.target.value + '%';
     };
 
-    let scGain = null;
-    let scWired = false;
-
-    function ensureSidechainBus() {
-      if (scWired || typeof ctx === 'undefined' || !ctx || typeof masterGain === 'undefined' || !masterGain) return;
-      scGain = ctx.createGain();
-      scGain.gain.value = 1.0;
-
-      // Wrap play303 and playPolyVoice so they route through scGain while Kick stays full punch
-      if (typeof window.play303 === 'function') {
-        const orig303 = window.play303;
-        window.play303 = function (t, midi, isAcc, isSlide, stepDur) {
-          const savedMaster = masterGain;
-          masterGain = scGain;
-          try {
-            orig303(t, midi, isAcc, isSlide, stepDur);
-          } finally {
-            masterGain = savedMaster;
-          }
-        };
-      }
-
-      if (typeof window.playPolyVoice === 'function') {
-        const origPoly = window.playPolyVoice;
-        window.playPolyVoice = function (t, sound, midi) {
-          const savedMaster = masterGain;
-          masterGain = scGain;
-          try {
-            origPoly(t, sound, midi);
-          } finally {
-            masterGain = savedMaster;
-          }
-        };
-      }
-
-      scGain.connect(masterGain);
-      scWired = true;
-    }
-
     function triggerSidechainDuck(t) {
-      ensureSidechainBus();
-      if (!scGain || !ctx) return;
+      // Dedicated ducking gains for bass and every poly lane. Never
+      // reassign the shared masterGain while a voice is being scheduled.
+      if (typeof ctx === 'undefined' || !ctx) return;
       const depth = Number(depthSlider.value) / 100;
-      if (depth <= 0.01) {
-        scGain.gain.setValueAtTime(1.0, t);
-        return;
-      }
       const rel = Number(document.getElementById('scRelease').value) || 0.24;
-      const floor = Math.max(0.06, 1.0 - depth * 0.88);
-      scGain.gain.cancelScheduledValues(t);
-      scGain.gain.setValueAtTime(1.0, t);
-      scGain.gain.linearRampToValueAtTime(floor, t + 0.008);
-      scGain.gain.exponentialRampToValueAtTime(1.0, t + rel);
+      window.GrooveMixer?.duck(t, depth, rel);
     }
 
     // Trigger duck whenever Kick (lane 0) fires on the active step
     const origTick = window.tick;
     if (typeof origTick === 'function') {
       window.tick = function () {
-        ensureSidechainBus();
         if (typeof step !== 'undefined' && typeof laneState !== 'undefined' && typeof ctx !== 'undefined' && ctx) {
           const s16 = step % 16;
           const kickAudible = typeof isDrumAudible === 'function' ? isDrumAudible(0) : !laneState[0].mute;
-          if (laneState[0] && laneState[0].steps[s16] && kickAudible) {
+          if (laneState[0] && laneState[0].steps[s16] && kickAudible && (window.GrooveMixer?.isChannelAudible('kick') ?? true)) {
             const swingEl = document.getElementById('swing');
             const swing = swingEl ? (Number(swingEl.value) - 50) / 50 * 0.04 : 0;
             const t = ctx.currentTime + (s16 % 2 === 1 ? swing : 0);

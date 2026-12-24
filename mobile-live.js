@@ -44,7 +44,7 @@
 
   function mount() {
     if (get('mobile-live-open')) return;
-    const transport = document.querySelector('.topbar .transport');
+    const transport = document.getElementById('v2-live-slot') || document.querySelector('.topbar .transport');
     if (!transport || !get('playBtn')) return;
     dialog = own('dialog', '', { id: 'mobile-live-console', 'aria-labelledby': 'mobile-live-title' });
     launch = button('Mobile Live', () => {

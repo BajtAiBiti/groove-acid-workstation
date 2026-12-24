@@ -42,6 +42,7 @@
   function captureSnapshot() {
     return {
       drums: laneState.map(l => [...l.steps]),
+      drumVelocity: window.GrooveDrumControls?.snapshot(),
       bassSteps: [...bassSteps],
       bassAcc: [...bassAcc],
       bassSld: [...bassSld],
@@ -56,6 +57,7 @@
   function applySnapshot(snap) {
     if (!snap) return;
     snap.drums.forEach((st, i) => { if (laneState[i]) laneState[i].steps = [...st]; });
+    window.GrooveDrumControls?.restore(snap.drumVelocity);
     for (let i = 0; i < 16; i++) {
       bassSteps[i] = snap.bassSteps[i] || 0;
       bassAcc[i] = snap.bassAcc[i] || 0;

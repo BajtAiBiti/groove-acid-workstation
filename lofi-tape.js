@@ -29,7 +29,9 @@
 
   function setupTapeEngine() {
     if (!ctx || !masterGain || isHooked) return;
-    isHooked = true;
+    const mixer = window.GrooveMixer;
+    const masterInput = mixer?.masterInput();
+    if (!masterInput) return;
 
     // Modulated short delay line for authentic tape Wow & Flutter pitch drift
     const tapeDelay = ctx.createDelay(0.1);
@@ -42,7 +44,6 @@
     wowDepth.gain.value = 0;
     wowLfo.connect(wowDepth);
     wowDepth.connect(tapeDelay.delayTime);
-    wowLfo.start();
 
     const flutterLfo = ctx.createOscillator();
     flutterLfo.type = 'triangle';
@@ -51,7 +52,6 @@
     flutterDepth.gain.value = 0;
     flutterLfo.connect(flutterDepth);
     flutterDepth.connect(tapeDelay.delayTime);
-    flutterLfo.start();
 
     // Warm analog tape head low-pass rolloff
     const tapeTone = ctx.createBiquadFilter();
@@ -69,22 +69,14 @@
     }
     sat.curve = curve;
 
-    // Insert cleanly right after masterGain while preserving any existing downstream nodes
-    try {
-      masterGain.disconnect();
-    } catch (e) {}
-
-    masterGain.connect(tapeDelay);
+    // Register the serial tape chain inside the shared master graph.
+    // The disabled stage has a real bypass; no broad disconnect or second
+    // output path. Do not start modulation until insertion succeeded.
     tapeDelay.connect(sat);
     sat.connect(tapeTone);
-    tapeTone.connect(ctx.destination);
-
-    // Reconnect analyser if present so oscilloscope/spectrum still read post-tape audio
-    if (typeof analyser !== 'undefined' && analyser) {
-      try {
-        tapeTone.connect(analyser);
-      } catch (e) {}
-    }
+    if (!mixer.insertMasterEffect('tape', tapeDelay, tapeTone)) return;
+    wowLfo.start();
+    flutterLfo.start();
 
     // Continuous looping vinyl dust & crackle bed
     vinylSource = ctx.createBufferSource();
@@ -100,19 +92,18 @@
 
     vinylSource.connect(vinylHp);
     vinylHp.connect(vinylGain);
-    vinylGain.connect(ctx.destination);
+    // Vinyl is another source, not a return from the dry send. Master volume,
+    // tone and compression therefore apply to it as well.
+    vinylGain.connect(masterInput);
     vinylSource.start();
 
     tapeNodes = { wowDepth, flutterDepth, tapeTone, sat };
+    isHooked = true;
     updateTapeParams();
   }
 
   function updateTapeParams() {
-    if (!ctx) return;
-    if (!isHooked) setupTapeEngine();
-    if (!tapeNodes) return;
-
-    const enabled = document.getElementById('tapeOn')?.checked;
+    const enabled = !!document.getElementById('tapeOn')?.checked;
     const wowPct = Number(document.getElementById('tapeWow')?.value || 25) / 100;
     const vinylPct = Number(document.getElementById('tapeVinyl')?.value || 20) / 100;
 
@@ -121,8 +112,13 @@
     const vinLbl = document.getElementById('tapeVinylVal');
     if (vinLbl) vinLbl.textContent = Math.round(vinylPct * 100) + '%';
 
+    if (!ctx) return;
+    if (enabled && !isHooked) setupTapeEngine();
+    if (!tapeNodes) return;
+    const engaged = enabled && window.GrooveMixer?.setMasterEffectEnabled('tape', true);
+    if (!enabled) window.GrooveMixer?.setMasterEffectEnabled('tape', false);
     const now = ctx.currentTime;
-    if (!enabled) {
+    if (!engaged) {
       tapeNodes.wowDepth.gain.setTargetAtTime(0, now, 0.03);
       tapeNodes.flutterDepth.gain.setTargetAtTime(0, now, 0.03);
       tapeNodes.tapeTone.frequency.setTargetAtTime(20000, now, 0.04);
@@ -180,7 +176,7 @@
       const origInitAudio = window.initAudio;
       window.initAudio = function () {
         origInitAudio();
-        setupTapeEngine();
+        updateTapeParams();
       };
     }
   }

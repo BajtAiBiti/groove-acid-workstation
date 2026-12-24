@@ -119,11 +119,76 @@ try {
  }
  assert.equal(await evalJs("document.querySelector('#drum-euclid-panel')?.parentElement?.id"),'tab-drums');
  assert.equal(await evalJs("document.querySelectorAll('#fx-rack > [id]').length"),4);
+ await waitFor("!!document.querySelector('#v2-workspace') && document.querySelectorAll('.v2-rotary').length>=6",'V2 navigation and rotary controls');
+ assert.equal(await evalJs("document.getElementById('bpm').type"),'range');
+ const beforeBpm=await evalJs("document.getElementById('bpm').value");
+ const knobPoint=await evalJs("(()=>{const e=document.getElementById('bpm').previousElementSibling;if(!e?.classList.contains('v2-rotary'))return null;e.scrollIntoView({block:'center',inline:'center'});const r=e.getBoundingClientRect();return {x:r.x+r.width/2,y:r.y+r.height/2};})()");
+ assert(knobPoint,'BPM rotary absent');
+ await send('Input.dispatchMouseEvent',{type:'mouseMoved',x:knobPoint.x,y:knobPoint.y});
+ await send('Input.dispatchMouseEvent',{type:'mousePressed',x:knobPoint.x,y:knobPoint.y,button:'left',buttons:1,clickCount:1});
+ await send('Input.dispatchMouseEvent',{type:'mouseMoved',x:knobPoint.x,y:knobPoint.y-30,buttons:1});
+ await send('Input.dispatchMouseEvent',{type:'mouseReleased',x:knobPoint.x,y:knobPoint.y-30,button:'left',clickCount:1});
+ assert.notEqual(await evalJs("document.getElementById('bpm').value"),beforeBpm,'rotary drag did not update native BPM range');
+ assert.equal(await evalJs("document.querySelector('#v2-live-slot #mobile-live-open')!==null"),true,'Live mode button missing');
+ console.log('PASS V2 functional rotary, native range and direct Live mode entry');
+ await waitFor("document.querySelectorAll('#v2-command-center input[data-cc-proxy]').length>30",'command centre discovers native controls');
+ const ccTempo='#v2-command-center input[aria-label="Tempo"]';
+ assert.equal(await evalJs("document.querySelector("+JSON.stringify(ccTempo)+").value"),await evalJs("document.getElementById('bpm').value"));
+ const beforeProxy=await evalJs("document.getElementById('bpm').value");
+ const cp=await evalJs("(()=>{const e=document.querySelector("+JSON.stringify(ccTempo)+");e.scrollIntoView({block:'center'});const r=e.getBoundingClientRect();return {x:r.x+r.width*.22,y:r.y+r.height*.5}})()");
+ await send('Input.dispatchMouseEvent',{type:'mousePressed',x:cp.x,y:cp.y,button:'left',clickCount:1});
+ await send('Input.dispatchMouseEvent',{type:'mouseReleased',x:cp.x,y:cp.y,button:'left',clickCount:1});
+ assert.notEqual(await evalJs("document.getElementById('bpm').value"),beforeProxy,'command centre slider did not change original tempo');
+ assert.equal(await evalJs("document.querySelector("+JSON.stringify(ccTempo)+").value"),await evalJs("document.getElementById('bpm').value"));
+ await send('Input.dispatchMouseEvent',{type:'mousePressed',x:cp.x,y:cp.y,button:'right',clickCount:1});
+ await send('Input.dispatchMouseEvent',{type:'mouseReleased',x:cp.x,y:cp.y,button:'right',clickCount:1});
+ await waitFor("!document.getElementById('v2-command-menu').hidden",'command centre right click menu');
+ assert.equal(await evalJs("Array.from(document.querySelectorAll('#v2-command-menu button')).some(b=>b.textContent.includes('Locate original'))"),true);
+ await send('Input.dispatchKeyEvent',{type:'keyDown',key:'Escape',code:'Escape',windowsVirtualKeyCode:27});
+ await send('Input.dispatchKeyEvent',{type:'keyUp',key:'Escape',code:'Escape',windowsVirtualKeyCode:27});
+ assert.equal(await evalJs("document.getElementById('v2-command-menu').hidden"),true);
+ await click('#v2-cc-search');
+ await send('Input.insertText',{text:'cutoff'});
+ await waitFor("Array.from(document.querySelectorAll('#v2-command-center .v2-cc-row:not([hidden])')).some(e=>e.textContent.includes('Cutoff'))",'global search finds cutoff');
+ await evalJs("(()=>{const e=document.getElementById('v2-cc-search');e.value='';e.dispatchEvent(new Event('input',{bubbles:true}));return true;})()");
+ assert.equal(await evalJs('window.__gaAudioAttempts'),0);
+ console.log('PASS central slider mirrors original, right-click menu closes with Escape, search works; no audio');
+
  assert.equal(await evalJs("document.documentElement.scrollWidth<=innerWidth+2"),true,'desktop overflow');
  await click('.tabs button[data-tab="acid"]');
  assert.equal(await evalJs("!document.getElementById('tab-acid').classList.contains('hidden')"),true);
  assert.equal(await evalJs("document.querySelectorAll('#bassGrid .bass-col').length"),16);
+ assert.equal(await evalJs("document.querySelectorAll('#v2-303-controls input[type=range]').length"),9);
+ const oldEnv=await evalJs("window.Groove303.getSettings().envMod");
+ await click('#v2-303-envMod');
+ assert.notEqual(await evalJs("window.Groove303.getSettings().envMod"),oldEnv,'303 envelope control did not change settings');
+ await click('#v2-303-reset');
+ assert.equal(await evalJs("window.Groove303.getSettings().envMod"),oldEnv);
+ console.log('PASS 303 control mount, real envelope adjustment and reset; no audio');
+
  await click('.tabs button[data-tab="drums"]');
+ assert.equal(await evalJs("!!document.querySelector('#drumVoiceEditor')"),true);
+ const originalVelocity=await evalJs("document.getElementById('drumEditVel').value");
+ await click('#drumEditVel');
+ assert.notEqual(await evalJs("document.getElementById('drumEditVel').value"),originalVelocity,'drum step velocity did not change');
+ assert.equal(await evalJs("window.GrooveDrumControls.getVelocity(0,0)!==null"),true);
+ await click('#drumEditAuto');
+ assert.equal(await evalJs("window.GrooveDrumControls.getVelocity(0,0)"),null);
+ console.log('PASS per-step drum velocity editing and groove reset; no audio');
+ assert.equal(await evalJs("document.querySelectorAll('#grooveMixer .ga-mixer-channel').length"),10);
+ const masterBeforeMixer=await evalJs("document.getElementById('vol').value");
+ const closedHatBefore=await evalJs("window.GrooveMixer.snapshot().channels.ch.level");
+ await click('#mixKickLevel');
+ assert.notEqual(await evalJs("window.GrooveMixer.snapshot().channels.kick.level"),100);
+ assert.equal(await evalJs("window.GrooveMixer.snapshot().channels.ch.level"),closedHatBefore);
+ assert.equal(await evalJs("document.getElementById('vol').value"),masterBeforeMixer);
+ await click('#mixKickMute');
+ assert.equal(await evalJs("window.GrooveMixer.snapshot().channels.kick.mute"),true);
+ await click('#mixKickMute');
+ assert.equal(await evalJs("window.GrooveMixer.snapshot().channels.kick.mute"),false);
+ console.log('PASS individual mixer controls and isolated state; no audio');
+
+
  // Learn panel exists; explicit navigation into an existing tab, no transport actions.
  assert.equal(await evalJs("document.querySelector('#learn-mode select')!==null"),true);
  await click('#learn-mode .ga-learn-lesson > button');

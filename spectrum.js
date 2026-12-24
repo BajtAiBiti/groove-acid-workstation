@@ -49,10 +49,12 @@
 
     function ensureSpectrumNode() {
       if (specAnalyser || typeof ctx === 'undefined' || !ctx || typeof masterGain === 'undefined' || !masterGain) return;
+      const source = window.GrooveMixer ? window.GrooveMixer.output() : masterGain;
+      if (!source) return;
       specAnalyser = ctx.createAnalyser();
       specAnalyser.fftSize = 2048;
       specAnalyser.smoothingTimeConstant = 0.78;
-      masterGain.connect(specAnalyser);
+      source.connect(specAnalyser);
       freqData = new Uint8Array(specAnalyser.frequencyBinCount);
     }
 

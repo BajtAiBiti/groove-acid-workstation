@@ -8,11 +8,12 @@
     btn.id = 'recWavBtn';
     btn.textContent = '● Rec WAV';
     btn.style.cssText = 'border-color:#ef4444;color:#fca5a5;font-weight:700;min-width:96px;';
-    btn.title = 'Record live stereo WAV audio from the master output (including FX, DJ filter, and vocal pads)';
+    btn.title = 'Record live stereo WAV audio from the post-master output';
     transport.appendChild(btn);
 
     let isRecording = false;
     let recNode = null;
+    let recTap = null, silentGain = null;
     let leftChunks = [];
     let rightChunks = [];
     let recLength = 0;
@@ -73,11 +74,13 @@
       if (typeof ctx === 'undefined' || !ctx || typeof masterGain === 'undefined' || !masterGain) return;
       if (ctx.state === 'suspended') await ctx.resume();
 
+      const source = window.GrooveMixer ? window.GrooveMixer.output() : masterGain;
+      if (!source) return;
       leftChunks = [];
       rightChunks = [];
       recLength = 0;
 
-      // Tap stereo audio right off masterGain (and djFilterNode if present) without breaking playback
+      // Tap the stable post-master node without breaking playback
       const bufferSize = 4096;
       recNode = ctx.createScriptProcessor(bufferSize, 2, 2);
       recNode.onaudioprocess = (e) => {
@@ -90,10 +93,11 @@
       };
 
       // Silent monitor path so ScriptProcessor stays active in all browsers without doubling volume
-      const silentGain = ctx.createGain();
+      silentGain = ctx.createGain();
       silentGain.gain.value = 0;
 
-      masterGain.connect(recNode);
+      recTap = source;
+      recTap.connect(recNode);
       recNode.connect(silentGain);
       silentGain.connect(ctx.destination);
 
@@ -115,12 +119,13 @@
       recTimer = null;
 
       if (recNode) {
-        try {
-          masterGain.disconnect(recNode);
-          recNode.disconnect();
-        } catch (e) {}
+        try { recTap?.disconnect(recNode); } catch (_) {}
+        try { recNode.disconnect(); } catch (_) {}
+        recNode.onaudioprocess = null;
         recNode = null;
       }
+      if (silentGain) { try { silentGain.disconnect(); } catch (_) {} silentGain = null; }
+      recTap = null;
 
       btn.style.background = '#1f2532';
       btn.style.color = '#fca5a5';

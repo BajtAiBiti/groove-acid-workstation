@@ -23,7 +23,11 @@
 
   function setupDelay() {
     if (wired || typeof ctx === 'undefined' || !ctx || typeof masterGain === 'undefined' || !masterGain) return;
-    wired = true;
+    // Lazily creates the central graph after the base context exists, even
+    // when this earlier init wrapper runs before mixer.js's outer wrapper.
+    const send = window.GrooveMixer?.masterInput();
+    const returnBus = window.GrooveMixer?.effectsReturn();
+    if (!send || !returnBus) return;
 
     delayNode = ctx.createDelay(2.0);
     feedbackNode = ctx.createGain();
@@ -37,12 +41,13 @@
     feedbackNode.gain.value = 0.44;
     wetGain.gain.value = 0;
 
-    masterGain.connect(delayNode);
+    send.connect(delayNode);
     delayNode.connect(filterNode);
     filterNode.connect(feedbackNode);
     feedbackNode.connect(delayNode);
     filterNode.connect(wetGain);
-    wetGain.connect(ctx.destination);
+    wetGain.connect(returnBus);
+    wired = true;
 
     updateDelayParams();
   }

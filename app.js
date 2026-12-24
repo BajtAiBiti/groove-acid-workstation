@@ -64,6 +64,8 @@ function getEffectiveBassNote(s16, section) {
 
 function getStepVelNorm(voiceIdx, s16, activeHit) {
   if (!activeHit) return 0;
+  const custom = window.GrooveDrumControls?.getVelocity(voiceIdx, s16);
+  if (custom != null) return custom;
   if (voiceIdx === 0) {
     const acc = Number($('kickAccVel').value) / 100;
     return s16 % 4 === 0 ? acc : Math.max(0.68, acc * 0.82);
@@ -102,13 +104,13 @@ function tick() {
   const d4 = getEffectiveDrumStep(4, s16, section);
 
   if (d0 && isDrumAudible(0)) playKick(t, getStepVelNorm(0, s16, d0));
-  if (d1 && isDrumAudible(1)) playNoise(t, 0.13, false, section === 'D' && s16 >= 12 ? 0.42 : 0.35);
+  if (d1 && isDrumAudible(1)) playNoise(t, 0.13, false, (section === 'D' && s16 >= 12 ? 0.42 : 0.35) * getStepVelNorm(1, s16, d1) / 0.9);
   if (d2 && isDrumAudible(2)) {
     chokeOpenHat(t);
     playNoise(t, 0.045, 7000, 0.2 * getStepVelNorm(2, s16, d2), false);
   }
-  if (d3 && isDrumAudible(3)) playNoise(t, 0.22, 6500, 0.19, true);
-  if (d4 && isDrumAudible(4)) playNoise(t, 0.06, false, 0.22);
+  if (d3 && isDrumAudible(3)) playNoise(t, 0.22, 6500, 0.19 * getStepVelNorm(3, s16, d3) / 0.9, true);
+  if (d4 && isDrumAudible(4)) playNoise(t, 0.06, false, 0.22 * getStepVelNorm(4, s16, d4) / 0.9);
 
   const bassNote = getEffectiveBassNote(s16, section);
   if (bassNote && (anyTrackSolo() ? bassSolo : !bassMute)) {
@@ -125,7 +127,7 @@ function tick() {
     if (pl.steps[pStep] && isPolyAudible(idx)) {
       let pNote = pl.scale[pStep % pl.scale.length];
       if (isAbacEnabled() && section === 'B') pNote = Math.min(96, pNote + 12);
-      playPolyVoice(t, pl.sound, pNote);
+      playPolyVoice(t, pl.sound, pNote, 'poly'+(idx+1));
     }
   });
 
@@ -150,6 +152,7 @@ function loadDrumPreset(name) {
   $('bpm').value = p.bpm; $('bpmVal').textContent = p.bpm;
   $('swing').value = p.swing; $('swingVal').textContent = p.swing + '%';
   VOICES.forEach((_, i) => laneState[i].steps = [...p.lanes[i]]);
+  window.GrooveDrumControls?.reset();
   $('drumRecs').innerHTML = 'Next: ' + p.next.map(n => `<span class="chip" onclick="selectDrum('${n}')">${n}</span>`).join('');
   renderDrums();
   renderMeters();
@@ -199,6 +202,7 @@ function renderDrums() {
       </div>
     </div>
   `).join('');
+  window.GrooveDrumControls?.refresh();
 }
 window.toggleDrumStep = (i, s) => { laneState[i].steps[s] = laneState[i].steps[s] ? 0 : 1; renderDrums(); renderMeters(); };
 window.toggleMS = (kind, mode, i) => {
@@ -359,6 +363,8 @@ $('playBtn').onclick = async () => {
     last303Freq = null;
     restartLoop();
     $('playBtn').textContent = 'Play';
+    $('playBtn').dataset.playing = 'false';
+    $('playBtn').setAttribute('aria-label','Start transport');
     renderAbac();
     return;
   }
@@ -376,11 +382,13 @@ $('playBtn').onclick = async () => {
   }
   playing = true;
   $('playBtn').textContent = 'Stop';
+  $('playBtn').dataset.playing = 'true';
+  $('playBtn').setAttribute('aria-label','Stop transport');
   restartLoop();
 };
 $('bpm').oninput = () => { $('bpmVal').textContent = $('bpm').value; restartLoop(); };
 $('swing').oninput = () => { $('swingVal').textContent = $('swing').value + '%'; renderMeters(); };
-$('vol').oninput = () => { if (masterGain) masterGain.gain.value = $('vol').value / 100; };
+$('vol').oninput = () => { if (window.GrooveMixer) window.GrooveMixer.setMasterVolume(Number($('vol').value) / 100); else if (masterGain) masterGain.gain.value = $('vol').value / 100; };
 $('hatGhostVel').oninput = () => { $('hatGhostVal').textContent = $('hatGhostVel').value + '%'; renderDrums(); };
 $('kickAccVel').oninput = () => { $('kickAccVal').textContent = $('kickAccVel').value + '%'; renderDrums(); };
 

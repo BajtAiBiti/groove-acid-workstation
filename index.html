@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Groove & Acid Workstation v7</title>
+  <title>Groove & Acid V2 · Development Preview</title>
   <style>
     :root {
       --bg: #0f1116;
@@ -99,6 +99,10 @@
   <link rel="stylesheet" href="workstation.css" />
   <link rel="stylesheet" href="mobile-live.css" />
   <link rel="stylesheet" href="learn-mode.css" />
+  <link rel="stylesheet" href="v2-faceplate.css" />
+  <link rel="stylesheet" href="v2-knobs.css" />
+  <link rel="stylesheet" href="v2-live.css" />
+  <link rel="stylesheet" href="v2-command-center.css" />
   <link rel="manifest" href="app.webmanifest" />
   <link rel="apple-touch-icon" href="app-icon-192.png" />
   <meta name="theme-color" content="#1b1e20" />
@@ -110,44 +114,45 @@
       <div class="machine-brand-main">
         <div class="machine-mark" aria-hidden="true">G<span>&amp;</span>A</div>
         <div>
-          <div class="machine-kicker">GROOVE ENGINE / MODEL 07</div>
-          <h1>Groove <span>&amp;</span> Acid</h1>
-          <p>LIVE PERFORMANCE WORKSTATION</p>
+          <div class="machine-kicker">VERSION 2 · Studio &amp; Live</div>
+          <h1>Groove <span>&amp;</span> Acid <small>V2</small></h1>
+          <p>Music production workstation</p>
         </div>
       </div>
-      <div class="machine-plate" aria-label="Workstation v7">
+      <div class="machine-plate" aria-label="Workstation Version 2">
         <span class="machine-plate-line">RHYTHM · ACID · POLYMETER</span>
-        <span class="machine-plate-number">GA-07</span>
+        <span class="machine-plate-number">GA-V2</span>
         <span class="machine-plate-line">DIGITAL INSTRUMENT</span>
       </div>
     </header>
+    <nav class="v2-mode-bar" aria-label="Workstation modes">
+      <span>Workspace</span>
+      <a href="#workstation-tabs"><span aria-hidden="true">▦</span> Studio</a>
+      <a href="#learn-mode"><span aria-hidden="true">?</span> Learn</a>
+      <span id="v2-live-slot"></span>
+    </nav>
     <div class="transport">
-      <button id="playBtn" class="primary">Play</button>
-      <label class="control">BPM <input id="bpm" type="range" min="105" max="155" value="122" /><span id="bpmVal">122</span></label>
-      <label class="control">Swing <input id="swing" type="range" min="50" max="68" value="54" /><span id="swingVal">54%</span></label>
-      <label class="control">Vol <input id="vol" type="range" min="0" max="100" value="75" /></label>
-      <button id="midiBtn">Export .mid</button>
+      <button id="playBtn" class="primary" data-playing="false" aria-label="Start transport">Play</button>
+      <label class="control" title="Tempo: beats per minute"><span aria-hidden="true">◷</span> Tempo <input id="bpm" type="range" min="105" max="155" value="122" /><span id="bpmVal">122</span></label>
+      <label class="control" title="Swing delays alternating steps for groove"><span aria-hidden="true">↔</span> Swing <input id="swing" type="range" min="50" max="68" value="54" /><span id="swingVal">54%</span></label>
+      <label class="control" title="Master output volume"><span aria-hidden="true">◖</span> Master <input id="vol" type="range" min="0" max="100" value="75" /></label>
+      <button id="midiBtn" title="Export edited sequencer data as MIDI">MIDI export</button>
     </div>
     <div class="tabs" id="workstation-tabs" aria-label="Instrument modules">
-      <button data-tab="drums" class="active">01 / DRUMS <small>29 presets</small></button>
-      <button data-tab="acid">02 / ACID &amp; BASS <small>20 presets</small></button>
-      <button data-tab="poly">03 / POLYMETER <small>ABAC</small></button>
+      <button data-tab="drums" class="active"><span aria-hidden="true">▥</span> Drums <small>Rhythm</small></button>
+      <button data-tab="acid"><span aria-hidden="true">≋</span> 303 Bass <small>Acid synth</small></button>
+      <button data-tab="poly"><span aria-hidden="true">▧</span> Poly <small>Sequencer</small></button>
     </div>
     <nav class="machine-jumps" aria-label="Rack navigation">
-      <span>RACK ACCESS</span>
-      <a href="#workstation-tabs">Sequencer</a>
-      <a href="#patternDock">Scenes</a>
-      <a href="#songArrangerDock">Arranger</a>
-      <a href="#djFxStrip">Performance</a>
-      <a href="#webMidiBar">MIDI</a>
-      <a href="#masteringBar">Master</a>
-      <a href="#fx-rack">FX rack</a>
-      <a href="#learn-mode">Learn</a>
+      <span>Quick access</span>
+      <a href="#grooveMixer"><span aria-hidden="true">☷</span> Mixer</a>
+      <a href="#songArrangerDock"><span aria-hidden="true">▤</span> Arrange</a>
+      <a href="#fx-rack"><span aria-hidden="true">✦</span> Effects</a>
     </nav>
   </div>
 
   <section id="tab-drums" class="panel">
-    <div class="module-title"><div><span class="module-number">01 / RHYTHM</span><h2>DRUM COMPUTER</h2></div><span class="module-meta">16 STEPS PER BAR</span></div>
+    <div class="module-title"><div><span class="module-number">01 / RHYTHM</span><h2><span aria-hidden="true">▥</span> Drum machine</h2></div><span class="module-meta">16 STEPS PER BAR</span></div>
     <div class="row" style="justify-content:space-between">
       <div class="row">
         <label class="control">Drum Preset <select id="drumPreset"></select></label>
@@ -167,13 +172,13 @@
   </section>
 
   <section id="tab-acid" class="panel hidden">
-    <div class="module-title"><div><span class="module-number">02 / ACID</span><h2>MONO BASS SYNTH</h2></div><span class="module-meta">PITCH · ACCENT · SLIDE</span></div>
+    <div class="module-title"><div><span class="module-number">02 / ACID</span><h2><span aria-hidden="true">≋</span> 303 Bass synth</h2></div><span class="module-meta">PITCH · ACCENT · SLIDE</span></div>
     <div class="row">
       <label class="control">303 / Bass Preset <select id="bassPreset"></select></label>
       <label class="control">Wave <select id="waveType"><option value="sawtooth">Saw</option><option value="square">Square</option></select></label>
-      <label class="control">Cutoff <input id="cutoff" type="range" min="180" max="4200" value="1100" /></label>
-      <label class="control">Res <input id="res" type="range" min="1" max="18" value="8" /></label>
-      <label class="control">Drive <input id="drive" type="range" min="1" max="6" step="0.2" value="2.2" /></label>
+      <label class="control" title="Filter cutoff controls brightness in Hz"><span aria-hidden="true">≋</span> Cutoff <input id="cutoff" type="range" min="180" max="4200" value="1100" /></label>
+      <label class="control" title="Resonance emphasizes frequencies near cutoff">Q Resonance <input id="res" type="range" min="1" max="18" value="8" /></label>
+      <label class="control" title="Drive amount controls saturation"><span aria-hidden="true">↗</span> Drive <input id="drive" type="range" min="1" max="6" step="0.2" value="2.2" /></label>
       <div class="ms">
         <button id="bassMute" class="mute">M</button>
         <button id="bassSolo" class="solo">S</button>
@@ -184,7 +189,7 @@
   </section>
 
   <section id="tab-poly" class="panel hidden">
-    <div class="module-title"><div><span class="module-number">03 / SYNTH</span><h2>POLYMETRIC SEQUENCER</h2></div><span class="module-meta">ABAC / ABAD</span></div>
+    <div class="module-title"><div><span class="module-number">03 / SYNTH</span><h2><span aria-hidden="true">▧</span> Polymetric sequencer</h2></div><span class="module-meta">ABAC / ABAD</span></div>
     <div class="row" style="justify-content:space-between">
       <div class="row">
         <label class="control">Song Polymeter Preset <select id="polyPreset"></select></label>
@@ -211,18 +216,22 @@
 </div>
 <section id="fx-rack" class="machine-rack" aria-labelledby="fx-rack-title">
   <header class="rack-heading">
-    <div><span class="module-number">04 / EXPANSION</span><h2 id="fx-rack-title">PERFORMANCE FX RACK</h2></div>
+    <div><span class="module-number">04 / EXPANSION</span><h2 id="fx-rack-title"><span aria-hidden="true">✦</span> Performance effects</h2></div>
     <a href="#workstation-console">Return to console ↑</a>
   </header>
 </section>
 <section id="learn-mode" data-ga-learn aria-label="Learn Mode"></section>
+  <script src="v2-command-center.js"></script>
   <script src="mode-integration.js"></script>
+  <script src="v2-workspace.js"></script>
   <script src="mobile-live.js"></script>
   <script src="drums.js"></script>
   <script src="bass.js"></script>
   <script src="poly.js"></script>
+  <script src="v2-303.js"></script>
   <script src="audio.js"></script>
   <script src="app.js"></script>
+  <script src="drum-controls.js"></script>
   <script src="scope.js"></script>
   <script src="generators.js"></script>
   <script src="patches.js"></script>
@@ -257,7 +266,9 @@
   <script src="xy-pad.js"></script>
   <script src="setlist.js"></script>
   <script src="parkour-mandelbrot.js"></script>
+  <script src="v2-reference-analysis.js"></script>
   <script src="learn-mode.js"></script>
+  <script src="v2-knobs.js"></script>
   <script src="offline.js"></script>
 </body>
 </html>

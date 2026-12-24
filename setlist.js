@@ -104,7 +104,7 @@
   // Captures all controls (sliders, selects, active pattern bank, URL hash if share-url.js exists)
   function captureSnapshot(customName) {
     const controls = {};
-    document.querySelectorAll('input[type="range"], input[type="number"], select').forEach((el, idx) => {
+    Array.from(document.querySelectorAll('input[type="range"], input[type="number"], select')).filter(el => !el.closest("#v2-command-center")).forEach((el, idx) => {
       if (el.id === 'setlist-name-input') return;
       const key = el.id || el.name || el.getAttribute('data-param') || `ctrl_${idx}`;
       controls[key] = el.value;
@@ -181,7 +181,7 @@
     // 3. Restore all sliders & selects (except BPM, which glides smoothly via rampBPMTo)
     const bpmEl = getBpmInput();
     if (snap.controls) {
-      document.querySelectorAll('input[type="range"], input[type="number"], select').forEach((el, idx) => {
+      Array.from(document.querySelectorAll('input[type="range"], input[type="number"], select')).filter(el => !el.closest("#v2-command-center")).forEach((el, idx) => {
         if (el === bpmEl || el.id === 'setlist-name-input') return;
         const key = el.id || el.name || el.getAttribute('data-param') || `ctrl_${idx}`;
         if (Object.prototype.hasOwnProperty.call(snap.controls, key)) {
