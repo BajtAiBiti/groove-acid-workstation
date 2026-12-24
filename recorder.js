@@ -11,7 +11,8 @@
     btn.title = 'Record live stereo WAV audio from the post-master output';
     transport.appendChild(btn);
 
-    let isRecording = false;
+    let isRecording = false, startingRecording = false;
+    window.GrooveLegacyRecorderBusy=()=>isRecording||startingRecording;
     let recNode = null;
     let recTap = null, silentGain = null;
     let leftChunks = [];
@@ -149,7 +150,8 @@
 
     btn.onclick = () => {
       if (!isRecording) {
-        startRecording();
+        if(startingRecording||window.GrooveSongImport?.ownsTransport())return;
+        startingRecording=true;startRecording().finally(()=>{startingRecording=false;});
       } else {
         stopRecording();
       }

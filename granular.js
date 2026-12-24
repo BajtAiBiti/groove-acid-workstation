@@ -57,6 +57,7 @@
   }
 
   function initAudio() {
+    if(window.GrooveSongImport?.ownsTransport())return false;
     if (initialized) {
       if (audioCtx && audioCtx.state === 'suspended') {
         audioCtx.resume().catch(() => {});
@@ -473,6 +474,7 @@
   }
 
   window.GranularCloud = {
+    hasCaptureGraph:()=>initialized,
     initAudio,
     toggleFreeze: () => toggleFreeze(document.getElementById('granular-freeze-btn')),
     setMix: (pct) => {

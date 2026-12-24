@@ -136,6 +136,7 @@ function play303(t, midi, isAcc, isSlide, stepDur) {
 }
 
 function playPolyVoice(t, sound, midi, channel = 'poly') {
+  if(sound==='local-sample'){window.GroovePolySamples?.playExisting(channel,t);return;} // Missing authorized one-shot is silent; never synthesize a replacement.
   const route = typeof channel === 'string' && /^poly[123]?$/.test(channel) ? channel : 'poly';
   const outlet = window.GrooveMixer?.input(route) || masterGain;
   const freq = 440 * Math.pow(2, (midi - 69) / 12);

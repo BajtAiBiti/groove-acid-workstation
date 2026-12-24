@@ -69,7 +69,7 @@
     const note = own('p', 'Playback continues when you return to Studio. Stop here first if you want silence.', { class: 'ml-note' });
     const play = button('Play', () => {
       const target = get('playBtn');
-      if (!target || target.disabled || pendingUntil > Date.now()) return;
+      if (!target || target.disabled || pendingUntil > Date.now() || (window.GrooveSongImport?.ownsTransport()&&target.textContent.trim()!=='Stop')) return;
       pendingLabel = target.textContent.trim();
       pendingUntil = Date.now() + 1800;
       // Preserve source click listeners (including MIDI stop) and user activation.
@@ -177,11 +177,12 @@
       const current = target?.textContent?.trim() || 'Unavailable';
       if (pendingUntil && (current !== pendingLabel || Date.now() >= pendingUntil)) pendingUntil = 0;
       const playing = current === 'Stop';
-      play.disabled = !target || target.disabled || !!pendingUntil;
+      const imported=!!window.GrooveSongImport?.ownsTransport();
+      play.disabled = !target || target.disabled || !!pendingUntil || (imported&&!playing);
       write(play, current);
       play.setAttribute('data-playing', playing ? 'true' : 'false');
       play.setAttribute('aria-label', playing ? 'Stop playback' : 'Start playback');
-      write(playStatus, pendingUntil ? 'Waiting for transport…' : (playing ? 'PLAYING' : current === 'Play' ? 'STOPPED' : current));
+      write(playStatus, imported&&!playing?'Imported audio: return to Studio and press the main Play button.' : pendingUntil ? 'Waiting for transport…' : (playing ? 'PLAYING' : current === 'Play' ? 'STOPPED' : current));
       bpm.update(); volume.update(); filter.update();
       reset.disabled = !get('djFilterReset') || get('djFilterReset').disabled;
       scenes.forEach(({ btn, status, name }, i) => {

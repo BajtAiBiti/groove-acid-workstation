@@ -3,7 +3,7 @@
    RELEASE is generated from every cached asset plus this worker's template; integration must keep
    CORE_ASSETS aligned with index.html's local script and style references. */
 'use strict';
-const RELEASE = 'sha256-d6338780a92da81d364a80b4';
+const RELEASE = 'sha256-b1f4bec59406e165512ef60f';
 const CORE_ASSETS = Object.freeze([
   "index.html",
   "workstation.css",
@@ -65,7 +65,28 @@ const CORE_ASSETS = Object.freeze([
   "v2-303.js",
   "drum-controls.js",
   "v2-command-center.js",
-  "v2-command-center.css"
+  "v2-command-center.css",
+  "song-inspection.css",
+  "v2-file-inspection.js",
+  "song-inspection-ui.js",
+  "v3-retro-hardware.css",
+  "song-import.js",
+  "song-import-ui.js",
+  "v3-tutorial.js",
+  "v3-tutorial.css",
+  "reference-match.js",
+  "reference-match-ui.js",
+  "reference-match-ui.css",
+  "drum-blocks.js",
+  "drum-blocks-ui.js",
+  "drum-blocks-ui.css",
+  "v4-workspace.js",
+  "v4-workspace.css",
+  "v4-sound-library-ui.js",
+  "v4-sound-library-ui.css",
+  "poly-samples.js",
+  "voice-state.js",
+  "song-import.css"
 ]);
 const SCOPE = self.registration.scope;
 const PREFIX = 'groove-acid-shell:' + SCOPE + ':';

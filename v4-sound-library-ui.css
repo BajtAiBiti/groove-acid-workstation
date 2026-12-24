@@ -1,0 +1,94 @@
+/* V4 Sound Library: readable optional dialog. Existing controls stay in place. */
+.v4-sound-pick {
+  color:var(--v4-ink,#f7ecd5);
+  background:linear-gradient(#5d6457,#303b32);
+  border:1px solid #a8a88d;border-radius:4px;
+  min-height:44px;padding:7px 10px;
+  font:750 15px/1.2 system-ui,sans-serif;
+  white-space:nowrap;touch-action:manipulation;
+}
+.v4-sound-pick::before {content:"♫";margin-right:5px;color:#ffd18b;}
+#drumLanes .lane-head:has(.v4-sound-pick){flex-wrap:wrap;gap:5px;align-items:center;}
+#drumLanes .lane-head .drum-model-sel{font-size:15px!important;min-height:44px;max-width:100%;}
+#drumLanes .lane-head .v4-sound-pick {padding:5px 8px;min-height:44px;}
+#v4-sound-library{
+  width:min(94vw,740px);max-width:94vw;max-height:92vh;max-height:92dvh;
+  overflow:auto;overscroll-behavior:contain;box-sizing:border-box;
+  padding:15px;border:1px solid #b7ad92;border-radius:7px;
+  color:var(--v4-ink,#f7ecd5);
+  background:var(--v4-metal,linear-gradient(145deg,#454a47,#2b302b 70%));
+  box-shadow:0 12px 40px #000b,inset 0 1px 0 #fff3;
+  font:16px/1.5 system-ui,sans-serif;
+}
+#v4-sound-library::backdrop{background:#050904e5;}
+#v4-sound-library:not([open]){display:none;}
+#v4-sound-library *{box-sizing:border-box;min-width:0;}
+#v4-sound-library .v4-sound-header{
+  position:sticky;top:-15px;z-index:2;
+  display:flex;align-items:center;justify-content:space-between;gap:10px;
+  padding:8px 0;background:#30382f;border-bottom:1px solid #87907b;
+}
+#v4-sound-library h2{margin:0;font:850 clamp(22px,4vw,27px)/1.15 system-ui,sans-serif;}
+#v4-sound-library h3{margin:0;font:800 19px/1.3 system-ui,sans-serif;color:#f5e5c4;}
+#v4-sound-library p{margin:6px 0;font:600 16px/1.45 system-ui,sans-serif;color:var(--v4-sub,#e4d7c0);overflow-wrap:anywhere;}
+#v4-sound-library .v4-sound-status,#v4-sound-library .v4-sound-current,#v4-sound-library .v4-sound-local-status{
+  padding:8px;color:#ffe4ad;background:linear-gradient(#332718,#141a13);
+  border:1px solid #a39876;border-radius:5px;
+  font:700 16px/1.35 system-ui,sans-serif;
+}
+#v4-sound-library .v4-sound-body{display:grid;gap:10px;}
+#v4-sound-library .v4-sound-options,
+#v4-sound-library .v4-sound-ranges{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,210px),1fr));gap:8px;}
+#v4-sound-library button,#v4-sound-library input[type=file]{
+  min-height:44px;padding:8px 10px;max-width:100%;
+  color:#f7ecd5;background:linear-gradient(#626c5d,#394437);
+  border:1px solid #a1a78e;border-radius:5px;
+  font:750 16px/1.25 system-ui,sans-serif;overflow-wrap:anywhere;
+}
+#v4-sound-library button[aria-pressed=true]{
+  color:#302717;background:linear-gradient(#f8eaca,#c5b393);
+  border:2px solid #fff3cf;box-shadow:inset 0 -3px 0 #937d51;
+}
+#v4-sound-library button:disabled{opacity:.55;cursor:not-allowed;}
+#v4-sound-library .v4-sound-model{
+  display:grid;gap:4px;padding:8px;
+  background:#252e25;border:1px solid #77816c;border-radius:5px;
+}
+#v4-sound-library .v4-sound-model button{width:100%;text-align:left;}
+#v4-sound-library .v4-sound-model p{font-size:15px;margin:2px 0;}
+#v4-sound-library .v4-sound-range{
+  display:grid;gap:4px;padding:7px;
+  background:#202a20;border:1px solid #77816c;border-radius:5px;
+  font:750 16px/1.3 system-ui,sans-serif;
+}
+#v4-sound-library .v4-sound-range>span{
+  display:flex;flex-wrap:wrap;justify-content:space-between;gap:5px 9px;
+}
+#v4-sound-library output{
+  color:#ffd18b;font:800 16px/1.2 var(--ga3-label,ui-monospace,monospace);
+  font-variant-numeric:tabular-nums;background:#1a190f;border-radius:3px;padding:3px 6px;
+}
+#v4-sound-library input[type=range]{width:100%;min-height:44px;margin:0;accent-color:#ffd18b;}
+#v4-sound-library .v4-sound-local{
+  display:grid;gap:8px;padding:10px;background:#232c23;border:1px solid #9a947a;border-radius:5px;
+}
+#v4-sound-library .v4-sound-file{
+  display:grid;gap:5px;font:700 16px/1.3 system-ui,sans-serif;
+}
+#v4-sound-library .v4-sound-file input{width:100%;}
+#v4-sound-library .v4-sound-permission,#v4-sound-library .v4-sound-check{
+  display:flex;align-items:flex-start;gap:8px;
+  font:650 16px/1.4 system-ui,sans-serif;min-height:44px;
+}
+#v4-sound-library input[type=checkbox]{width:24px;height:24px;flex:none;accent-color:#ffd18b;}
+#v4-sound-library .v4-sound-actions{display:flex;flex-wrap:wrap;gap:8px;}
+#v4-sound-library button:focus-visible,#v4-sound-library input:focus-visible,
+.v4-sound-pick:focus-visible{outline:3px solid #fff2bd;outline-offset:3px;}
+@media(max-width:680px){
+  #v4-sound-library{width:100%;max-width:100%;height:100%;height:100dvh;max-height:100dvh;margin:0;border:0;border-radius:0;
+    padding:max(10px,env(safe-area-inset-top)) max(12px,env(safe-area-inset-right)) max(18px,env(safe-area-inset-bottom)) max(12px,env(safe-area-inset-left));}
+  #v4-sound-library .v4-sound-header{top:0;}
+  #v4-sound-library .v4-sound-options,#v4-sound-library .v4-sound-ranges{grid-template-columns:1fr;}
+  #v4-sound-library .v4-sound-actions button{flex:1 1 135px;}
+}
+@media(forced-colors:active){#v4-sound-library button[aria-pressed=true]{border:3px solid Highlight;}}

@@ -25,7 +25,8 @@ const ABAC_LABELS = ['A','B','A','C','A','B','A','D'];
 const ABAC_NOTES = ['Base','Lift','Base','Drop','Base','Lift','Base','Fill'];
 
 function getAbacSection(barIdx) {
-  return ABAC_LABELS[barIdx % 8];
+  const custom = window.getCustomAbacType?.(barIdx);
+  return ['A','B','C','D'].includes(custom) ? custom : ABAC_LABELS[barIdx % 8];
 }
 
 function isAbacEnabled() {
@@ -268,6 +269,7 @@ function renderPolyLanes() {
               <option value="chord" ${pl.sound === 'chord' ? 'selected' : ''}>Juno Minor-9th Stab</option>
               <option value="acidhigh" ${pl.sound === 'acidhigh' ? 'selected' : ''}>High 303 Squelch</option>
               <option value="perc" ${pl.sound === 'perc' ? 'selected' : ''}>808 Wood/Rim</option>
+              <option value="local-sample" ${pl.sound === 'local-sample' ? 'selected' : ''}>Owned local one-shot</option>
             </select>
           </label>
         </div>
@@ -294,7 +296,7 @@ window.changePolyLen = (idx, val) => {
   renderPolyLanes();
   renderMeters();
 };
-window.changePolySound = (idx, val) => { POLY_LANES[idx].sound = val; };
+window.changePolySound = (idx, val) => { if(!Number.isInteger(idx)||idx<0||idx>=POLY_LANES.length||!['pluck','fm','chord','acidhigh','perc','local-sample'].includes(val))return false; POLY_LANES[idx].sound = val; renderPolyLanes(); return true; };
 window.togglePolyStep = (idx, s) => { POLY_LANES[idx].steps[s] = POLY_LANES[idx].steps[s] ? 0 : 1; renderPolyLanes(); renderMeters(); };
 
 window.jumpToBar = (barIdx) => {
@@ -355,10 +357,24 @@ function restartLoop() {
 }
 
 let startingPlayback = false;
-$('playBtn').onclick = async () => {
+// Import mode owns the main transport without mutating the existing sequencer project.
+window.GrooveImportBridge={
+  canLoad:()=>!playing&&!startingPlayback&&!window.GrooveLegacyBounceBusy?.()&&!window.GrooveLegacyRecorderBusy?.()&&!window.LiveLooper?.hasCaptureGraph?.()&&!window.GranularCloud?.hasCaptureGraph?.()&&!window.GrooveDrumLibrary?.hasActive?.()&&!window.GroovePolySamples?.hasActive?.()&&!window.GrooveSamplerLocal?.hasActive?.(),
+  context:()=>{initAudio();return ctx;},
+  route:key=>key==='drums'?window.GrooveMixer?.groupInput('drum'):key==='bass'?window.GrooveMixer?.input('bass'):key==='harmony'?window.GrooveMixer?.input('poly'):window.GrooveMixer?.masterInput(),
+  setPlaying:value=>{
+    $('playBtn').textContent=value?'Stop':'Play';
+    $('playBtn').dataset.playing=String(value);
+    $('playBtn').setAttribute('aria-label',value?'Stop imported recording':'Start transport');
+  }
+};
+$('playBtn').onclick = async event => {
+  if(window.GrooveSongImport?.ownsTransport()){await window.GrooveSongImport.transport(event);return;}
+
   if (startingPlayback) return;
   if (playing) {
     playing = false;
+    window.GroovePolySamples?.stopAll();window.GrooveDrumLibrary?.stopAll?.();window.GrooveSamplerLocal?.stopAll?.();
     step = bar = 0;
     last303Freq = null;
     restartLoop();
@@ -411,6 +427,7 @@ $('polyPreset').innerHTML = Object.keys(POLY_PRESETS).map(k => `<option>${k}</op
 $('polyPreset').onchange = () => loadPolyPreset($('polyPreset').value);
 
 $('midiBtn').onclick = () => {
+  if(window.GrooveSongImport?.ownsTransport())return;
   const events = [];
   const drumNotes = [36, 38, 42, 46, 37];
   const totalSteps = isAbacEnabled() ? 128 : 64;

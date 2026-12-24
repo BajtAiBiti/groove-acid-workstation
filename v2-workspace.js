@@ -5,7 +5,7 @@
   const doc=root.document;
   if(!doc) return;
   const groups=[
-    ['Workspace',[['Studio console','workstation-console'],['Learn mode','learn-mode'],['Live console entry','mobile-live-open'],['Instrument tabs','workstation-tabs']]],
+    ['Workspace',[['Studio console','workstation-console'],['Learn mode','learn-mode'],['Live console entry','mobile-live-open'],['Instrument tabs','workstation-tabs'],['Song-to-Instruments inspection','song-inspection']]],
     ['Drums and synths',[['Drum computer','tab-drums','drums'],['Drum velocity and sound','drumVoiceEditor','drums'],['Drum kit','kitSelectBar','drums'],['Euclidean drums','drum-euclid-panel','drums'],['303 acid & bass','tab-acid','acid'],['303 voice settings','v2-303-controls','acid'],['303 mutation','mutate303Btn','acid'],['Pitch and scale tools','shiftLeft303','acid'],['303 filter LFO','acidModBar','acid'],['Polymetric sequencer','tab-poly','poly'],['ABAC editor','abacCustomBar','poly'],['Chord stabs','tab-chords','chords'],['Samples and vocals','tab-samples','samples']]],
     ['Scenes and arrangement',[['Pattern scenes A–H','patternDock'],['Song arranger','songArrangerDock'],['Setlist snapshots','setlist-manager-panel'],['Saved patches','userPatchSelect'],['Jam pads','tab-jampads','jampads']]],
     ['Mix and effects',[['Individual sound mixer','grooveMixer'],['Bus mixer','busDrumVol'],['Master EQ and limiting','masteringBar'],['Oscilloscope','scopeCanvas'],['Spectrum meter','spectrumWrap'],['Performance FX rack','fx-rack'],['DJ filter','djFxStrip'],['Sidechain','sidechainCtrl'],['Dub echo','dubDelayOn'],['Macro morph','macroMorphBar'],['Tape and vinyl','lofiTapeBar'],['Granular cloud','granular-cloud-panel'],['Live looper','live-looper-panel'],['XY performance pad','xy-kaoss-panel']]],
@@ -52,6 +52,7 @@
     function go(entry){
       const target=lookup(entry);
       if(!target){status.textContent=entry[0]+' is not available in this browser.';return false;}
+      root.GrooveV4?.reveal(target);
       if(entry[2]){
         const tab=doc.querySelector('#workstation-tabs button[data-tab="'+entry[2]+'"]');
         if(!tab||tab.disabled){status.textContent='Cannot open '+entry[0]+'. Existing controls are unchanged.';return false;}

@@ -1,0 +1,193 @@
+/* V4 compact hardware workspace. Load after all V3/module styles.
+   View wrappers only; no native hidden states overwritten. */
+.v4-shell-active{
+  --v4-ink:#f7ecd5;--v4-sub:#e4d7c0;--v4-border:#8b8978;
+  --v4-metal:repeating-linear-gradient(0deg,#fff1 0 1px,#00000010 1px 3px,transparent 3px 6px),linear-gradient(145deg,#454a47,#2b302b 70%,#1e241d);
+  --v4-satin:repeating-linear-gradient(0deg,#fff2 0 1px,#0001 1px 2px,transparent 2px 6px),linear-gradient(145deg,#d9d8ca,#aead9e 60%,#c7c6b5);
+  --v4-grain:repeating-linear-gradient(4deg,#ffffff06 0 1px,transparent 1px 5px,#00000017 5px 7px,transparent 7px 12px);
+  --v4-walnut:repeating-linear-gradient(7deg,#47281a 0 2px,#835337 2px 6px,#51301f 6px 10px,#a36b40 10px 11px,#4a2d1f 11px 16px);
+  --v4-ash:repeating-linear-gradient(3deg,#98805c 0 2px,#d5bb87 2px 6px,#ae9367 6px 10px,#e0ca9a 10px 11px,#9d8760 11px 16px);
+  --v4-cherry:repeating-linear-gradient(5deg,#5b3020 0 2px,#b87642 2px 6px,#80502d 6px 10px,#bf8349 10px 11px,#673a26 11px 16px);
+  --v4-mahogany:repeating-linear-gradient(6deg,#48241f 0 2px,#925545 2px 6px,#652e29 6px 10px,#a96950 10px 11px,#5a2926 11px 16px);
+  --v4-maple:repeating-linear-gradient(4deg,#b79d72 0 2px,#e4cea3 2px 6px,#bc9e70 6px 10px,#f0dfb8 10px 11px,#a68c65 11px 16px);
+  --v4-cap:linear-gradient(155deg,#f9eed1,#c5b393 90%);
+  --v4-amber:#ffd18b;
+  font-size:16px;line-height:1.45;color:var(--v4-ink);
+}
+.v4-shell-active .app{gap:12px;max-width:1480px;}
+/* Keep legacy hidden classes untouched. This class belongs only to V4. */
+.v4-shell-active .v4-bank-hidden,.v4-shell-active .v4-stage-hidden,
+.v4-shell-active .v4-drawer-hidden,.v4-shell-active .v4-info-source,
+.v4-shell-active .v4-redundant-nav{display:none!important;}
+.v4-shell-active #workstation-console{
+  position:sticky;top:0;z-index:20;gap:8px;
+  padding:10px 12px;background:var(--v4-metal)!important;
+  box-shadow:inset 0 1px 0 #fff2,0 6px 12px #0007;
+}
+.v4-shell-active #workstation-console.v4-expanded{position:relative;top:auto;}
+.v4-shell-active #workstation-console .machine-brand{padding:5px 8px;gap:5px;}
+.v4-shell-active .machine-brand h1{font-size:clamp(23px,3vw,34px);line-height:1.05;}
+.v4-shell-active .machine-brand p,.v4-shell-active .machine-kicker{font-size:15px;line-height:1.2;letter-spacing:0;}
+.v4-shell-active .machine-plate-line{font-size:15px;white-space:normal;}
+.v4-shell-active .machine-plate-number{font-size:22px;}
+.v4-shell-active .machine-jumps{display:none!important;} /* redundant links replaced by bank buttons */
+.v4-shell-active .v2-mode-bar{padding:0;gap:4px;}
+.v4-shell-active .v2-mode-bar > span:first-child{display:none;} /* decorative previous mode caption */
+.v4-shell-active .v2-mode-bar #mobile-live-open{font-size:16px;min-height:44px;}
+#v4-bank-nav{
+  display:flex;flex-wrap:wrap;align-items:center;gap:6px;min-width:0;
+  padding:6px;background:#1c251d;border:1px solid #6f7866;border-radius:5px;
+}
+#v4-bank-nav button,#v4-transport-more,#v4-song-navigation button,.v4-info-button{
+  min-height:44px;font:750 16px/1.2 system-ui,sans-serif;
+  color:var(--v4-ink);background:linear-gradient(#586054,#343c32);
+  border:1px solid #9a9c83;border-bottom-color:#232b20;border-radius:5px;
+  padding:8px 11px;white-space:normal;overflow-wrap:anywhere;box-shadow:inset 0 1px 0 #fff3,0 2px 0 #181d16;
+}
+#v4-bank-nav button[aria-pressed=true],#v4-song-navigation button[aria-pressed=true],
+#v4-controls-toggle[aria-expanded=true],#v4-transport-more[aria-expanded=true]{
+  background:var(--v4-cap);color:#2e281a;border-color:#fff1cf;
+  box-shadow:inset 0 -4px 0 #a88d60,0 2px 0 #352b1b;
+}
+#v4-bank-status{margin:0;flex:1 1 100%;color:var(--v4-sub);font:700 15px/1.25 system-ui,sans-serif;}
+.v4-shell-active .transport{gap:6px;padding:7px;min-width:0;}
+.v4-shell-active .transport:not(.v4-transport-expanded)>.v4-transport-extra{display:none!important;}
+.v4-shell-active .transport .control{font-size:15px;min-height:44px;padding:4px 7px;}
+.v4-shell-active #playBtn{min-height:48px;font-size:19px;}
+.v4-shell-active #ga-import-mode{font-size:15px;overflow-wrap:anywhere;max-width:100%;}
+.v4-shell-active #workstation-tabs{gap:6px;padding:3px;}
+.v4-shell-active #workstation-tabs button{min-height:44px;font-size:16px;}
+.v4-shell-active #workstation-tabs button small{font-size:15px;}
+.v4-shell-active #v2-workspace{padding:7px 9px;}
+.v4-shell-active #v2-command-center{padding:8px;gap:8px;}
+/* Each physical bank owns a wood tone. Grain is a narrow background rail,
+   never an overlay that changes control hit targets. */
+.v4-shell-active [data-v4-bank]{--v4-wood:var(--v4-walnut);scroll-margin-top:230px;}
+.v4-shell-active [data-v4-bank=studio]{--v4-wood:var(--v4-walnut);}
+.v4-shell-active [data-v4-bank=mix]{--v4-wood:var(--v4-mahogany);}
+.v4-shell-active [data-v4-bank=resources]{--v4-wood:var(--v4-maple);}
+.v4-shell-active [data-v4-bank=song]{--v4-wood:var(--v4-cherry);}
+.v4-shell-active #tab-drums{--v4-wood:var(--v4-walnut);}
+.v4-shell-active #tab-acid{--v4-wood:var(--v4-cherry);}
+.v4-shell-active #tab-poly{--v4-wood:var(--v4-ash);}
+.v4-shell-active #grooveMixer{--v4-wood:var(--v4-mahogany);}
+.v4-shell-active #fx-rack{--v4-wood:var(--v4-ash);}
+.v4-shell-active #learn-mode{--v4-wood:var(--v4-maple);}
+.v4-shell-active [data-v4-bank].panel,.v4-shell-active #grooveMixer,.v4-shell-active #fx-rack,
+.v4-shell-active #learn-mode,.v4-shell-active #v4-song-workbench,
+.v4-shell-active #patternDock,.v4-shell-active #songArrangerDock{
+  border-left:5px solid #806445!important;border-right:5px solid #806445!important;
+  border-image:var(--v4-wood) 12 stretch!important;
+  background:var(--v4-metal)!important;
+  box-shadow:inset 0 1px 0 #fff2,0 3px 0 #151a13;
+  min-width:0;
+}
+/* Workbench: real original panels, not copied forms. */
+#v4-song-workbench{
+  display:grid;gap:10px;padding:12px;border:1px solid var(--v4-border);
+  border-radius:7px;min-width:0;
+}
+#v4-song-title{font:850 clamp(23px,4vw,32px)/1.15 system-ui,sans-serif;color:var(--v4-ink);margin:0;}
+#v4-song-workbench .v4-song-intro{font-size:16px;margin:0;color:var(--v4-sub);}
+#v4-song-navigation{display:flex;flex-wrap:wrap;gap:6px;min-width:0;}
+#v4-song-navigation button:disabled{opacity:.55;}
+#v4-song-workbench>#ga-import-panel,#v4-song-workbench>#song-inspection,
+#v4-song-workbench>#ga-match-panel,#v4-song-workbench>#ga-drum-blocks{
+  margin:0;width:100%;max-width:none;min-width:0;background:var(--v4-metal)!important;
+  border:1px solid #9a937b!important;border-radius:5px!important;
+  padding:10px;overflow-wrap:anywhere;box-sizing:border-box;
+}
+#v4-song-workbench>details>summary{font-size:19px;min-height:44px;color:var(--v4-ink);}
+#v4-song-workbench input[type=file],#v4-song-workbench select,#v4-song-workbench button{max-width:100%;min-height:44px;font-size:16px;}
+#v4-song-workbench p,#v4-song-workbench label,#v4-song-workbench .warning{font-size:16px;line-height:1.5;}
+/* Large labels and fewer decorative micro-labels. Preserve essential warnings,
+   errors, permission fields, numeric values and every underlying input. */
+.v4-shell-active .control,.v4-shell-active .hint,.v4-shell-active .lane-head,
+.v4-shell-active .module-meta,.v4-shell-active .module-number,
+.v4-shell-active .v2-cc-label,.v4-shell-active .v2-cc-value,.v4-shell-active .v2-cc-help,
+.v4-shell-active .v2-cc-intro,.v4-shell-active .v2-cc-status,
+.v4-shell-active .v2-workspace-hint,.v4-shell-active .v2-workspace-status,
+.v4-shell-active .v2-workspace-directory-title,.v4-shell-active .v2-workspace-link,
+.v4-shell-active .v2-workspace-group summary,.v4-shell-active .v2-cc-search-label,
+.v4-shell-active .v3-tutorial-trigger,.v4-shell-active .ga-learn-panel p{
+  font-size:15px!important;line-height:1.4;letter-spacing:0;text-shadow:none;
+}
+.v4-shell-active .v2-cc-group,.v4-shell-active .v2-cc-actions,
+.v4-shell-active .v2-workspace-link,.v4-shell-active .ga-learn-button{font-size:15px!important;min-height:44px;}
+.v4-shell-active .v2-rotary-value{font-size:15px!important;line-height:1.1;}
+.v4-shell-active .v2-303-control>span:first-child,.v4-shell-active .v2-303-control>output,
+.v4-shell-active #drumVoiceEditor output{font-size:15px!important;}
+.v4-shell-active .flag-btn,.v4-shell-active .ms button,.v4-shell-active .step{font-size:15px;}
+.v4-shell-active .module-title h2,.v4-shell-active .rack-heading h2{font-size:clamp(22px,3vw,28px);}
+.v4-shell-active #v2-command-center .v2-cc-grid{grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));}
+.v4-shell-active #mobile-live-console .ml-note,.v4-shell-active #mobile-live-console .ml-range>span,
+.v4-shell-active #mobile-live-console .ml-scene span,.v4-shell-active #mobile-live-console .ml-port{font-size:15px;}
+.v4-shell-active #mobile-live-console .ml-scene span{letter-spacing:0;overflow-wrap:anywhere;}
+.v4-shell-active #mobile-live-console .ml-scene{min-height:78px;}
+.v4-shell-active #v3-tutorial-dialog{font-size:17px;}
+.v4-shell-active #v3-tutorial-dialog p,.v4-shell-active #v3-tutorial-dialog li{font-size:16px!important;}
+#v4-info-dialog{
+  width:min(94vw,700px);max-width:94vw;max-height:88vh;overflow:auto;padding:16px;
+  color:var(--v4-ink);background:var(--v4-metal);border:1px solid #b1aa91;border-radius:7px;
+  font:17px/1.6 system-ui,sans-serif;box-shadow:0 12px 40px #0009;
+}
+#v4-info-dialog::backdrop{background:#050904d9;}
+#v4-info-dialog:not([open]){display:none;}
+#v4-info-dialog header{display:flex;align-items:center;justify-content:space-between;gap:10px;}
+#v4-info-dialog h2{font-size:24px;margin:0;line-height:1.2;}
+#v4-info-dialog p{white-space:pre-line;}
+#v4-info-dialog button{min-height:44px;font-size:16px;}
+#v4-bank-nav button:focus-visible,#v4-song-navigation button:focus-visible,
+#v4-transport-more:focus-visible,.v4-info-button:focus-visible,#v4-info-dialog button:focus-visible{
+  outline:3px solid #fff1b1;outline-offset:3px;
+}
+@media(max-width:760px){
+  .v4-shell-active #workstation-console{position:sticky;top:0;padding:7px 8px;gap:6px;}
+  .v4-shell-active #workstation-console.v4-expanded{position:relative;top:auto;}
+  .v4-shell-active .machine-brand p,.v4-shell-active .machine-kicker{font-size:15px;}
+  .v4-shell-active #v4-bank-nav{gap:4px;padding:4px;}
+  #v4-bank-nav button{flex:1 1 42%;min-width:0;padding:6px 7px;}
+  #v4-bank-status{font-size:15px;}
+  .v4-shell-active .transport:not(.v4-transport-expanded)>.v4-mobile-extra{display:none!important;}
+  .v4-shell-active .transport .control{font-size:15px;min-width:0;max-width:100%;}
+  .v4-shell-active #workstation-tabs button{min-width:110px;}
+  .v4-shell-active #workstation-tabs button small{display:none;} /* redundant subtitle; main label remains */
+  .v4-shell-active [data-v4-bank]{scroll-margin-top:250px;}
+  #v4-song-workbench{padding:8px;}
+  #v4-song-navigation button{flex:1 1 44%;min-width:0;}
+  .v4-shell-active #v2-command-center .v2-cc-grid{grid-template-columns:1fr;}
+  .v4-shell-active #mobile-live-console .ml-scenes{grid-template-columns:repeat(2,minmax(0,1fr));}
+}
+@media(max-width:390px){
+  .v4-shell-active #workstation-console .machine-mark{width:42px;height:42px;}
+  .v4-shell-active .machine-brand h1{font-size:23px;}
+  .v4-shell-active .machine-brand p{display:none;} /* duplicate decorative subtitle */
+  .v4-shell-active .machine-kicker{font-size:15px;}
+  .v4-shell-active #v4-bank-nav button{font-size:15px;}
+  .v4-shell-active #v4-bank-nav{gap:3px;}
+  .v4-shell-active .transport{gap:4px;}
+}
+@media(forced-colors:active){
+  .v4-shell-active [data-v4-bank]{border-image:none!important;}
+  #v4-bank-nav button[aria-pressed=true],#v4-song-navigation button[aria-pressed=true]{border:3px solid Highlight;}
+}
+
+/* Readability floor for legacy inline labels; then keep sequencer cells compact via horizontal scroll instead of tiny text. */
+.v4-shell-active .app label,.v4-shell-active .app button,.v4-shell-active .app select,.v4-shell-active .app input:not([type=range]):not([type=checkbox]),.v4-shell-active .app output,.v4-shell-active .app small{font-size:15px!important;line-height:1.35}
+.v4-shell-active #v4-song-workbench button,.v4-shell-active #v4-song-workbench label,.v4-shell-active #v4-song-workbench input{font-size:16px!important}
+.v4-shell-active #ga-db-grid .ga-db-step,.v4-shell-active #ga-db-grid .ga-db-head,.v4-shell-active #ga-db-grid .ga-db-lane{font-size:16px!important}
+.v4-shell-active #workstation-console .machine-plate-line{font-size:15px!important}
+.v4-shell-active .app [style*='font-size:10px'],.v4-shell-active .app [style*='font-size:11px'],.v4-shell-active .app [style*='font-size:12px'],.v4-shell-active .app [style*='font-size:13px'],.v4-shell-active .app [style*='font-size:14px']{font-size:15px!important}
+@media(max-height:700px){.v4-shell-active #workstation-console{position:relative;top:auto}.v4-shell-active [data-v4-bank]{scroll-margin-top:12px}}
+/* Keep all controls readable instead of forcing crowded modules into one row. */
+.v4-shell-active .app .row{min-width:0;flex-wrap:wrap}
+.v4-shell-active .app [data-v4-bank]{min-width:0;max-width:100%}
+.v4-shell-active #drumLanes,.v4-shell-active #bassGrid{max-width:100%;overflow-x:auto}
+.v4-shell-active #ga-db-grid .ga-db-lane{position:sticky;left:0;background:#32291f;z-index:1}
+
+/* Measured sticky clearance keeps scrollIntoView, anchor links and native
+   keyboard focus out from underneath the masthead. A tall compact header
+   becomes a normal flowing console rather than obscuring the controls. */
+html {scroll-padding-top:var(--v4-sticky-offset,16px);}
+.v4-shell-active #workstation-console.v4-header-tall{position:relative;top:auto;}
+.v4-shell-active [data-v4-bank]{scroll-margin-top:12px;}

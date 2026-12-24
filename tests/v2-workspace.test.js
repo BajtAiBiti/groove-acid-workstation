@@ -75,10 +75,12 @@ test('setlist retains stable instrument keys and warns rather than guessing lega
   const bpm=control('bpm','122'),tempoMirror=control('','100',{excluded:'#v2-command-center'}),
     drumEditor=control('drumEditTune','4',{excluded:'#drumVoiceEditor'}),
     mobileMirror=control('','55',{excluded:'#mobile-live-console'}),
+    inspectorFilter=control('ga-inspect-filter','candidate',{excluded:'#song-inspection'}),
+    importChapter=control('ga-import-chapter','2',{excluded:'#ga-import-panel'}),
     filter=control('cutoff','1100'),unidentified=control('','41'),
     newPitch=control('','1.25',{attrs:{oninput:"updateSampleParam(0, 'pitch', Number(this.value));"}}),
     euclid=control('','7',{dataset:{ctrl:'pulses'},lane:{dataset:{laneIdx:'0'}}});
-  let controls=[bpm,tempoMirror,filter,unidentified,drumEditor,mobileMirror,newPitch,euclid];
+  let controls=[bpm,tempoMirror,filter,unidentified,drumEditor,mobileMirror,newPitch,euclid,inspectorFilter,importChapter];
   const compat={textContent:''},saved=[];
   const doc={readyState:'loading',addEventListener(){},getElementById:id=>id==='setlist-compat-status'?compat:null,
     querySelector:sel=>sel.startsWith('#bpm')?bpm:null,
@@ -91,11 +93,11 @@ test('setlist retains stable instrument keys and warns rather than guessing lega
   snap.controls.ctrl_3='999'; // Simulate older positional data retained in storage.
   newPitch.isConnected=false;
   const rebuilt=control('','1.5',{attrs:{oninput:"updateSampleParam(0, 'pitch', Number(this.value));"}});
-  controls=[unidentified,drumEditor,rebuilt,euclid,filter,bpm,mobileMirror,tempoMirror];
+  controls=[unidentified,drumEditor,rebuilt,euclid,filter,bpm,mobileMirror,tempoMirror,inspectorFilter,importChapter];
   euclid.value='11';filter.value='3200';
   window.SetlistManager.recall(snap.id);
   assert.equal(rebuilt.value,'1.25');assert.equal(euclid.value,'7');assert.equal(filter.value,'1100');
-  assert.equal(unidentified.value,'41');assert.equal(drumEditor.value,'4');assert.equal(mobileMirror.value,'55');
-  assert.match(compat.textContent,/saved data is preserved/);assert.equal(snap.controls.ctrl_3,'999');
+  assert.equal(unidentified.value,'41');assert.equal(drumEditor.value,'4');assert.equal(mobileMirror.value,'55');assert.equal(inspectorFilter.value,'candidate');
+  assert.equal(importChapter.value,'2');assert.match(compat.textContent,/saved data is preserved/);assert.equal(snap.controls.ctrl_3,'999');
   assert.equal(saved.length,1); // Recall does not rewrite user snapshots.
 });

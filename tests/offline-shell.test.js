@@ -79,3 +79,12 @@ test('ignore remote, upload, query, unknown and non-GET traffic',async()=>{
  }
  assert.equal(x.fetches.length,assetList.length);
 });
+test('V3 shell explicitly caches all local script and style assets including inspector and skin',()=>{
+ const html=fs.readFileSync(path.join(root,'index.html'),'utf8');
+ const imports=[...html.matchAll(/<script\s+src="([^"]+)"|<link\s+rel="stylesheet"\s+href="([^"]+)"/g)].map(m=>m[1]||m[2]);
+ assert.equal(new Set(imports).size,imports.length);
+ for(const p of imports)assert.ok(assetList.includes(p), 'uncached local asset: '+p);
+ for(const p of ['v3-retro-hardware.css','song-inspection.css','v2-file-inspection.js','song-inspection-ui.js'])assert.ok(imports.includes(p));
+ assert.match(html,/<details id="song-inspection" aria-labelledby=/);
+ assert.doesNotMatch(html,/<details id="song-inspection"[^>]*\bopen\b/);
+});

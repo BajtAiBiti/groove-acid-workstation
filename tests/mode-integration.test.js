@@ -16,5 +16,9 @@ test('learn locate navigates only approved instrument tabs and isolates keyboard
  assert.equal(clicks,3);
  handler({target:{closest:()=>true},stopImmediatePropagation:()=>stops++});
  handler({target:{closest:()=>false},stopImmediatePropagation:()=>stops++});
- assert.equal(stops,1);
+ handler({target:{closest:selector=>selector.includes('#song-inspection')},stopImmediatePropagation:()=>stops++});
+ handler({target:{closest:selector=>selector.includes('#song-inspection-entry')},stopImmediatePropagation:()=>stops++});
+ handler({key:" ",target:{closest:selector=>selector.split(",").includes("#songReferenceChapters")},stopImmediatePropagation:()=>stops++,preventDefault:()=>assert.fail("Do not suppress default chapter button activation")});
+ for(const id of ['#ga-import-panel','#ga-import-entry','#songImportedChapters'])handler({target:{closest:selector=>selector.split(',').includes(id)},stopImmediatePropagation:()=>stops++,preventDefault:()=>assert.fail('Do not suppress default action')});
+ assert.equal(stops,7);
 });

@@ -104,7 +104,7 @@
   // Never write mirrored controls or guess what an old position-based key
   // referred to. Stable keys follow actual instrument/lane identity.
   function snapshotControlKey(el) {
-    if (el.id === 'setlist-name-input' || el.closest('#v2-command-center,#mobile-live-console,#drumVoiceEditor')) return null;
+    if (el.id === 'setlist-name-input' || el.closest('#v2-command-center,#mobile-live-console,#drumVoiceEditor,#song-inspection,#ga-import-panel,#ga-match-panel,#ga-drum-blocks,#v3-tutorial-dialog,#v4-sound-library')) return null;
     const explicit = el.id || el.name || el.getAttribute('data-param');
     if (explicit) return /^ctrl_\d+$/.test(explicit) ? null : explicit;
     const lane = el.closest('.deuclid-row'), ctrl = el.dataset?.ctrl;
@@ -122,8 +122,9 @@
 
   // Captures all controls (sliders, selects, active pattern bank, URL hash if share-url.js exists)
   function captureSnapshot(customName) {
+    let voiceState=null;try{voiceState=window.GrooveVoiceState?.capture()??null;}catch{alert('Cannot capture current voice state. Nothing saved.');return null;}
     const controls = Object.create(null);
-    for (const el of snapshotControls()) {
+    if(!voiceState)for (const el of snapshotControls()) {
       const key = snapshotControlKey(el);
       if (key) controls[key] = el.value;
     }
@@ -143,7 +144,7 @@
     // Also capture deep state arrays if exposed by core modules
     let deepState = null;
     try {
-      if (window.state && typeof window.state === 'object') {
+      if (!voiceState && window.state && typeof window.state === 'object') {
         deepState = JSON.parse(JSON.stringify(window.state));
       }
     } catch (_) {}
@@ -157,10 +158,8 @@
       name,
       bpm,
       pattern: activePatternLabel,
-      hash: window.location.hash || '',
-      controlsVersion: 2,
-      controls,
-      deepState
+      hash:voiceState?'':(window.location.hash||''),
+      controlsVersion:voiceState?3:2,controls,deepState:voiceState?null:deepState,...(voiceState?{voiceState}:{})
     };
 
     snapshots.push(snap);
@@ -173,7 +172,7 @@
   function recallSnapshot(id) {
     const snap = snapshots.find((s) => s.id === id);
     if (!snap) return;
-
+    if(Object.hasOwn(snap,'voiceState')){if(!window.GrooveVoiceState?.apply(snap.voiceState,{skipTempo:true})){alert('Cannot load snapshot. Current settings unchanged.');return;}if(snap.pattern)window.GrooveScenes?.activateLabel?.(snap.pattern);activeSnapshotId=snap.id;renderList();if(typeof snap.bpm==='number'&&snap.bpm>20)rampBPMTo(snap.bpm,rampSeconds);return;}
     activeSnapshotId = snap.id;
     renderList();
 
@@ -434,12 +433,13 @@
     grid.innerHTML = snapshots
       .map((s, i) => {
         const isCurrent = s.id === activeSnapshotId;
+        const scopeBadge=s.voiceState?' • Voice & pattern only':'';
         const patBadge = s.pattern ? ` • PAT ${s.pattern}` : '';
         return `
           <div class="setlist-card ${isCurrent ? 'is-current' : ''}" data-snap-id="${s.id}" title="Click to load & ramp BPM">
             <div class="setlist-card-info">
               <div class="setlist-card-name">${i + 1}. ${escapeHtml(s.name)}</div>
-              <div class="setlist-card-meta">${s.bpm} BPM${patBadge}</div>
+              <div class="setlist-card-meta">${s.bpm} BPM${patBadge}${scopeBadge}</div>
             </div>
             <button type="button" class="setlist-del-btn" data-del-id="${s.id}" title="Remove snapshot">×</button>
           </div>

@@ -90,6 +90,11 @@
       { presetIdx: 3, customName: null, buffer: null, pitch: 1.0, reverse: false, mute: false, speechOn: false, steps: [0,0,0,0, 0,0,0,0, 0,0,0,0, 0,0,0,0] }
     ];
 
+    const loads=slots.map(()=>({epoch:0,pending:false,controller:null,localMode:false,active:new Set()}));
+    const validSlot=i=>Number.isInteger(i)&&i>=0&&i<slots.length;
+    const escapeText=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+    function stopOwned(i){for(const {source,gain} of loads[i].active){source.onended=null;try{source.stop();}catch{}try{source.disconnect();gain.disconnect();}catch{}}loads[i].active.clear();}
+    function clearOwned(i){const l=loads[i];l.epoch++;l.controller?.abort();stopOwned(i);slots[i].buffer=null;slots[i].customName=null;}
     function getActiveBank() {
       const vibeEl = document.getElementById('vocalVibe');
       const vibe = (vibeEl && vibeEl.value) || 'house';
@@ -192,12 +197,13 @@
     }
 
     window.fireSamplePad = async (idx, when) => {
+      if(!validSlot(idx)||window.GrooveSongImport?.ownsTransport?.()||slots[idx].mute||(loads[idx].localMode&&!slots[idx].buffer))return;
+      const run=loads[idx].epoch;
       if (typeof initAudio === 'function') initAudio();
       if (typeof ctx !== 'undefined' && ctx && ctx.state === 'suspended') await ctx.resume();
+      if(run!==loads[idx].epoch||window.GrooveSongImport?.ownsTransport?.()||slots[idx].mute||(loads[idx].localMode&&!slots[idx].buffer))return;
       const t = when || (typeof ctx !== 'undefined' && ctx ? ctx.currentTime : 0);
       const slot = slots[idx];
-      if (!slot || slot.mute) return;
-
       if (!slot.buffer) {
         triggerClassicVocalSynth(idx, t);
         return;
@@ -223,32 +229,35 @@
 
       srcNode.connect(g);
       g.connect(masterGain);
-      srcNode.start(t);
+      const entry={source:srcNode,gain:g};loads[idx].active.add(entry);
+      srcNode.onended=()=>{loads[idx].active.delete(entry);try{srcNode.disconnect();g.disconnect();}catch{}};
+      try{srcNode.start(t);}catch{loads[idx].active.delete(entry);try{srcNode.disconnect();g.disconnect();}catch{}}
     };
 
-    window.loadSampleFile = (idx, input) => {
-      const file = input.files && input.files[0];
-      if (!file) return;
-      if (typeof initAudio === 'function') initAudio();
-      const reader = new FileReader();
-      reader.onload = async (ev) => {
-        try {
-          const audioBuf = await ctx.decodeAudioData(ev.target.result);
-          slots[idx].buffer = audioBuf;
-          slots[idx].customName = file.name.replace(/\.[^/.]+$/, '').slice(0, 18);
-          renderSampler();
-        } catch (err) {
-          alert('Could not decode audio file. Please try a standard WAV or MP3.');
-        }
-      };
-      reader.readAsArrayBuffer(file);
+    window.loadSampleFile = async (idx,input) => {
+      if(!validSlot(idx))return;
+      const file=input.files&&input.files[0]; if(!file)return;
+      const format=String(file.name||'').toLowerCase().match(/\.(wav|mp3)$/)?.[1];
+      if(!format||!Number.isInteger(file.size)||file.size<=0||file.size>2*1024*1024){alert('Choose WAV or MP3 up to 2 MiB and three seconds.');input.value='';return;}
+      if(!(window.GrooveImportBridge?.canLoad?.()===true&&!window.GrooveSongImport?.ownsTransport?.())){alert('Stop Studio and exit original-song import before loading.');input.value='';return;}
+      if(!window.confirm('I own this local one-shot or have permission to use it. Load into this pad?')){input.value='';return;}
+      const l=loads[idx];if(l.pending){alert('Previous sample load is still settling.');return;}
+      if(!window.GrooveAcidTranscription?.decodeAuthorizedOneShot){alert('Local sample decoder unavailable.');return;}
+      clearOwned(idx);l.localMode=true;l.pending=true;const run=++l.epoch,controller=new AbortController();l.controller=controller;renderSampler();
+      try{
+        const data=await file.arrayBuffer();if(run!==l.epoch||controller.signal.aborted)return;
+        if(!(data instanceof ArrayBuffer)||data.byteLength!==file.size)throw Error('File changed.');
+        const audioBuf=await window.GrooveAcidTranscription.decodeAuthorizedOneShot(data,{format,authorized:true,signal:controller.signal});
+        if(run!==l.epoch||controller.signal.aborted)return;
+        if(!(window.GrooveImportBridge?.canLoad?.()===true&&!window.GrooveSongImport?.ownsTransport?.()))throw Error('Transport changed during load.');
+        slots[idx].buffer=audioBuf;slots[idx].customName=String(file.name).replace(/\.[^/.]+$/,'').slice(0,24);
+      }catch(err){if(run===l.epoch&&!controller.signal.aborted)alert(String(err?.message||'Cannot load sample.'));}
+      finally{l.pending=false;l.controller=null;renderSampler();}
     };
-
-    window.clearSampleFile = (idx) => {
-      slots[idx].buffer = null;
-      slots[idx].customName = null;
-      renderSampler();
-    };
+    window.clearSampleFile = idx => {if(!validSlot(idx))return;clearOwned(idx);loads[idx].localMode=true;renderSampler();};
+    window.useClassicSample = idx => {if(!validSlot(idx))return;clearOwned(idx);loads[idx].localMode=false;renderSampler();};
+    window.GrooveSamplerLocal=Object.freeze({stopAll:()=>{for(let i=0;i<slots.length;i++)stopOwned(i);},hasActive:()=>loads.some(l=>l.active.size>0)});
+    window.addEventListener('pagehide',()=>{for(let i=0;i<slots.length;i++)clearOwned(i);});
 
     window.toggleSampleStep = (idx, s) => {
       slots[idx].steps[s] = slots[idx].steps[s] ? 0 : 1;
@@ -271,16 +280,16 @@
       const bank = getActiveBank();
       container.innerHTML = slots.map((sl, idx) => {
         const preset = bank[sl.presetIdx % bank.length];
-        const padLabel = sl.customName || preset.label;
+        const padLabel = loads[idx].localMode?(sl.customName||(loads[idx].pending?'Loading local one-shot…':'Local one-shot empty')):preset.label;
         return `
         <div class="poly-lane">
           <div class="row" style="justify-content:space-between;">
             <div class="row" style="gap:8px;">
-              <button class="primary" style="min-width:148px;" onclick="fireSamplePad(${idx})">[${PAD_KEYS[idx]}] ${padLabel}</button>
+              <button class="primary" style="min-width:148px;" onclick="fireSamplePad(${idx})">[${PAD_KEYS[idx]}] ${escapeText(padLabel)}</button>
               <label style="background:#10141c;border:1px solid #2c3446;border-radius:6px;padding:4px 8px;font-size:11px;cursor:pointer;">
-                Load WAV/MP3 <input type="file" accept="audio/*" style="display:none;" onchange="loadSampleFile(${idx}, this)" />
+                Load WAV/MP3 <input type="file" accept=".wav,.mp3,audio/wav,audio/mpeg" style="display:none;" onchange="loadSampleFile(${idx}, this)" />
               </label>
-              ${sl.buffer ? `<button style="padding:4px 7px;font-size:11px;" onclick="clearSampleFile(${idx})" title="Revert to built-in classic vocal">Use Classic</button>` : `
+              ${loads[idx].localMode ? `<button style="padding:4px 7px;font-size:11px;" onclick="clearSampleFile(${idx})">Clear local</button><button onclick="useClassicSample(${idx})">Use Classic</button>` : `
               <label class="control" title="Layer spoken classic phrase alongside formant synth">
                 <input type="checkbox" ${sl.speechOn ? 'checked' : ''} onchange="updateSampleParam(${idx}, 'speechOn', this.checked)" /> Voice
               </label>`}

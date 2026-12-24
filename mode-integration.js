@@ -2,7 +2,7 @@
 (function(){
   'use strict';
   window.addEventListener('keydown',event=>{
-    if(event.target?.closest?.('#learn-mode'))event.stopImmediatePropagation();
+    if(event.target?.closest?.('#learn-mode,#song-inspection,#song-inspection-entry,#songReferenceChapters,#ga-drum-blocks,#ga-match-panel,#ga-match-entry,#ga-import-panel,#ga-import-entry,#songImportedChapters'))event.stopImmediatePropagation();
   },true);
   function mount(){
     const host=document.getElementById('learn-mode');

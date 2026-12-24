@@ -1,5 +1,9 @@
 (function () {
   function encodeStateToHash() {
+    if(window.GrooveVoiceState){
+      const current={v:2,voiceState:window.GrooveVoiceState.capture()};
+      return '#patch='+btoa(unescape(encodeURIComponent(JSON.stringify(current)))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
+    }
     const state = {
       v: 1,
       bpm: Number(document.getElementById('bpm')?.value || 122),
@@ -35,16 +39,33 @@
     return '#patch=' + b64;
   }
 
+  // Validate the complete legacy payload before changing any workstation state.
+  // Older missing/invalid slide flags are the one documented compatibility
+  // exception: leave the current slide flags intact.
+  function validState(st) {
+    const num=(v,min,max)=>typeof v==='number'&&Number.isFinite(v)&&v>=min&&v<=max;
+    const bit=v=>v===0||v===1;
+    const bits=(s,n)=>typeof s==='string'&&s.length===n&&/^[01]+$/.test(s);
+    const control=(id,v,lo,hi)=>{const el=document.getElementById(id);return num(v,el?.min!==''&&Number.isFinite(Number(el?.min))?Number(el.min):lo,el?.max!==''&&Number.isFinite(Number(el?.max))?Number(el.max):hi);};
+    const b=st?.b, sounds=['pluck','fm','chord','acidhigh','perc','local-sample'];
+    return st?.v===1&&control('bpm',st.bpm,80,180)&&control('swing',st.sw,50,75)&&bit(st.hc)&&control('hatGhostVel',st.hg,0,100)&&control('kickAccVel',st.ka,0,100)&&
+      Array.isArray(st.d)&&(typeof laneState==='undefined'||st.d.length===laneState.length)&&st.d.length<=16&&st.d.every(l=>l&&bits(l.s,16)&&bit(l.m))&&
+      b&&['square','sawtooth'].includes(b.w)&&control('cutoff',b.c,20,20000)&&control('res',b.r,0,40)&&control('drive',b.dr,0,20)&&bit(b.m)&&
+      Array.isArray(b.n)&&b.n.length===16&&b.n.every(n=>Number.isInteger(n)&&num(n,0,127))&&bits(b.a,16)&&
+      Array.isArray(st.p)&&(typeof POLY_LANES==='undefined'||st.p.length===POLY_LANES.length)&&st.p.length<=16&&st.p.every(l=>l&&[3,5,7,9,11,13,15].includes(l.l)&&sounds.includes(l.sn)&&bits(l.s,l.l)&&bit(l.m));
+  }
+
   function applyStateFromHash() {
     const hash = window.location.hash || '';
-    if (!hash.startsWith('#patch=')) return false;
+    if (!hash.startsWith('#patch=') || hash.length>65536) return false;
 
     try {
       let b64 = hash.slice(7).replace(/-/g, '+').replace(/_/g, '/');
       while (b64.length % 4) b64 += '=';
       const json = decodeURIComponent(escape(atob(b64)));
       const st = JSON.parse(json);
-      if (!st || typeof st !== 'object') return false;
+      if(st?.v===2){if(!Object.hasOwn(st,'voiceState')||Object.keys(st).length!==2)return false;return window.GrooveVoiceState?.apply(st.voiceState)===true;}
+      if (!validState(st)) return false;
 
       const setVal = (id, val, lblId, suffix = '') => {
         const el = document.getElementById(id);
@@ -79,6 +100,8 @@
         setVal('cutoff', st.b.c);
         setVal('res', st.b.r);
         setVal('drive', st.b.dr);
+        if (typeof bassSolo !== 'undefined') {bassSolo=false;document.getElementById('bassSolo')?.classList.toggle('on',false);}
+        if (typeof last303Freq !== 'undefined') last303Freq=null;
         if (typeof bassMute !== 'undefined') {
           bassMute = !!st.b.m;
           const bm = document.getElementById('bassMute');
@@ -108,6 +131,8 @@
         });
       }
 
+      window.GroovePolySamples?.clearAll?.();
+      if (typeof restartLoop === 'function') restartLoop();
       if (typeof renderDrums === 'function') renderDrums();
       if (typeof renderBass === 'function') renderBass();
       if (typeof renderPolyLanes === 'function') renderPolyLanes();
@@ -126,11 +151,11 @@
     const btn = document.createElement('button');
     btn.id = 'copyShareLinkBtn';
     btn.style.cssText = 'background:#1f2532;border:1px solid #22c55e;color:#22c55e;font-weight:700;padding:6px 10px;font-size:12px;';
-    btn.title = 'Encode your current drums, 303 acid line, polymeters & tempo into a shareable URL';
+    btn.title = 'Encode supported voice and pattern state into a shareable URL; no audio files included';
     btn.textContent = 'Copy Patch Link';
 
     btn.onclick = async () => {
-      const hash = encodeStateToHash();
+      let hash;try{hash=encodeStateToHash();if(hash.length>65536)throw Error('Patch too large');}catch{btn.textContent='Cannot encode current patch';return;}
       window.history.replaceState(null, '', hash);
       const fullUrl = window.location.href;
       try {

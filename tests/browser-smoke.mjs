@@ -87,13 +87,18 @@ try {
   const start=Date.now();while(Date.now()-start<ms){if(await evalJs(expression))return;await sleep(100);}
   throw Error('Timed out: '+why);
  }
- async function click(selector){
-  await waitFor(`!!document.querySelector(${JSON.stringify(selector)})`,'missing '+selector);
-  const point=await evalJs(`(()=>{const e=document.querySelector(${JSON.stringify(selector)});if(!e||e.disabled||!e.getClientRects().length)return null;e.scrollIntoView({block:'center',inline:'center'});const r=e.getBoundingClientRect();return {x:r.x+r.width/2,y:r.y+r.height/2};})()`);
+ async function click(selector,fraction=.5){
+  const q=JSON.stringify(selector);
+  await waitFor(`!!document.querySelector(${q})`,'missing '+selector);
+  await evalJs(`(()=>{const e=document.querySelector(${q});if(e&&!e.disabled&&e.getClientRects().length)e.scrollIntoView({block:'center',inline:'center',behavior:'instant'});})()`);
+  await sleep(75);
+  const point=await evalJs(`(()=>{const e=document.querySelector(${q});if(!e||e.disabled||!e.getClientRects().length)return null;const r=e.getBoundingClientRect(),x=r.x+r.width*${fraction},y=r.y+r.height/2,hit=document.elementFromPoint(x,y),header=document.getElementById('workstation-console'),hr=header?.getBoundingClientRect();return {x,y,hit:hit===e||e.contains(hit),target:hit?.tagName+' '+hit?.id+' '+String(hit?.className),header:hr&&{top:hr.top,bottom:hr.bottom,height:hr.height,position:getComputedStyle(header).position},scrollPadding:getComputedStyle(document.documentElement).scrollPaddingTop};})()`);
   assert(point,'not visible/enabled: '+selector);
+  assert(point.hit,'native click target occluded: '+selector+' '+JSON.stringify(point));
   await send('Input.dispatchMouseEvent',{type:'mouseMoved',x:point.x,y:point.y});
-  await send('Input.dispatchMouseEvent',{type:'mousePressed',x:point.x,y:point.y,button:'left',clickCount:1});
-  await send('Input.dispatchMouseEvent',{type:'mouseReleased',x:point.x,y:point.y,button:'left',clickCount:1});
+  await send('Input.dispatchMouseEvent',{type:'mousePressed',x:point.x,y:point.y,button:'left',buttons:1,clickCount:1});
+  await send('Input.dispatchMouseEvent',{type:'mouseReleased',x:point.x,y:point.y,button:'left',buttons:0,clickCount:1});
+  return point;
  }
  async function dims(width,height,mobile){
   await send('Emulation.setDeviceMetricsOverride',{width,height,deviceScaleFactor:1,mobile});
@@ -111,12 +116,13 @@ try {
  await dims(1440,900,false);
  const nav=await send('Page.navigate',{url:origin+'/index.html'});
  if(nav.errorText)throw Error('Local navigation failed: '+nav.errorText);
- try { await waitFor("document.readyState==='complete' && document.querySelectorAll('#drumLanes .step').length>0 && !!document.querySelector('#mobile-live-open') && !!document.querySelector('#learn-mode .ga-learn-panel')",'all modules ready');
+ try { await waitFor("document.readyState==='complete' && document.querySelectorAll('#drumLanes .step').length>0 && !!document.querySelector('#mobile-live-open') && !!document.querySelector('#learn-mode .ga-learn-panel') && !!document.querySelector('#v4-bank-nav')",'all modules ready');
  } catch(error) {
    const state=await evalJs("({ready:document.readyState,title:document.title,drumSteps:document.querySelectorAll('#drumLanes .step').length,mobile:!!document.querySelector('#mobile-live-open'),learn:!!document.querySelector('#learn-mode .ga-learn-panel'),scripts:document.scripts.length,audioAttempts:window.__gaAudioAttempts})");
    console.log('Startup diagnosis:',JSON.stringify({state,serverRequests,serverPaths,exceptions:exceptions.slice(0,8),blocked:blocked.slice(0,4)}));
    throw error;
  }
+ assert.equal(await evalJs("window.GrooveV4.getView().bank==='studio'&&document.querySelector('#v4-song-workbench').classList.contains('v4-bank-hidden')"),true);
  assert.equal(await evalJs("document.querySelector('#drum-euclid-panel')?.parentElement?.id"),'tab-drums');
  assert.equal(await evalJs("document.querySelectorAll('#fx-rack > [id]').length"),4);
  await waitFor("!!document.querySelector('#v2-workspace') && document.querySelectorAll('.v2-rotary').length>=6",'V2 navigation and rotary controls');
@@ -137,6 +143,7 @@ try {
  assert.notEqual(afterBpm,beforeBpm,'rotary drag did not update native BPM range; trace '+JSON.stringify(await evalJs('window.__gaRotaryTrace')));
  assert.equal(await evalJs("document.querySelector('#v2-live-slot #mobile-live-open')!==null"),true,'Live mode button missing');
  console.log('PASS V2 functional rotary, native range and direct Live mode entry');
+ await click('#v4-controls-toggle');
  await waitFor("document.querySelectorAll('#v2-command-center input[data-cc-proxy]').length>30",'command centre discovers native controls');
  const ccTempo='#v2-command-center input[aria-label="Tempo"]';
  await waitFor("document.querySelector("+JSON.stringify(ccTempo)+").value===document.getElementById('bpm').value",'native tempo sync');
@@ -168,6 +175,7 @@ try {
  assert.equal(await evalJs("document.getElementById('v2-cc-legend').open"),false);
  assert.equal(await evalJs('window.__gaAudioAttempts'),0);
  console.log('PASS interactive symbol legend selects existing controls, no audio');
+ await click('#v4-controls-toggle');
 
 
  assert.equal(await evalJs("document.documentElement.scrollWidth<=innerWidth+2"),true,'desktop overflow');
@@ -176,8 +184,10 @@ try {
  assert.equal(await evalJs("document.querySelectorAll('#bassGrid .bass-col').length"),16);
  assert.equal(await evalJs("document.querySelectorAll('#v2-303-controls input[type=range]').length"),9);
  const oldEnv=await evalJs("window.Groove303.getSettings().envMod");
- await click('#v2-303-envMod');
- assert.notEqual(await evalJs("window.Groove303.getSettings().envMod"),oldEnv,'303 envelope control did not change settings');
+ await evalJs("(()=>{window.__gaEnvTrace=[];for(const type of ['pointerdown','pointerup','input','change'])window.addEventListener(type,e=>{if(window.__gaEnvTrace.length<16)window.__gaEnvTrace.push({type:e.type,id:e.target.id,tag:e.target.tagName,trusted:e.isTrusted,value:e.target.id==='v2-303-envMod'?e.target.value:null,x:e.clientX,y:e.clientY});},true);})()");
+ const envHit=await click('#v2-303-envMod',.78);
+ assert.notEqual(await evalJs("window.Groove303.getSettings().envMod"),oldEnv,'303 envelope control did not change settings; hit '+JSON.stringify(envHit)+' trace '+JSON.stringify(await evalJs('window.__gaEnvTrace')));
+ assert.equal(Number(await evalJs("document.getElementById('v2-303-envMod').value")),await evalJs("window.Groove303.getSettings().envMod"),'native envelope and actual settings diverged');
  await evalJs("document.getElementById('v2-303-reset').focus()");
  await send('Input.dispatchKeyEvent',{type:'keyDown',key:' ',code:'Space',windowsVirtualKeyCode:32});
  await send('Input.dispatchKeyEvent',{type:'keyUp',key:' ',code:'Space',windowsVirtualKeyCode:32});
@@ -194,7 +204,16 @@ try {
  await click('#drumEditAuto');
  assert.equal(await evalJs("window.GrooveDrumControls.getVelocity(0,0)"),null);
  console.log('PASS per-step drum velocity editing and groove reset; no audio');
+ await waitFor("document.querySelectorAll('.v4-sound-pick[data-v4-kind=drum]').length===5",'per-drum sound selectors');
+ await click('.v4-sound-pick[data-v4-kind=drum][data-v4-index="0"]');
+ assert.equal(await evalJs("document.querySelector('#v4-sound-library').open"),true);
+ assert.equal(await evalJs("window.GrooveDrumLibrary.modelsForVoice(0).length>=8"),true);
+ assert.equal(await evalJs("Array.from(document.querySelectorAll('#v4-sound-library button')).some(b=>b.textContent.includes('606'))"),true);
+ assert.equal(await evalJs("document.querySelector('#v4-sound-library input[type=file]').files.length"),0);
+ await click('#v4-sound-library header button');
+ assert.equal(await evalJs('window.__gaAudioAttempts'),0);
  assert.equal(await evalJs("document.querySelectorAll('#grooveMixer .ga-mixer-channel').length"),10);
+ await click('[data-v4-bank-button="mix"]');
  const masterBeforeMixer=await evalJs("document.getElementById('vol').value");
  const closedHatBefore=await evalJs("window.GrooveMixer.snapshot().channels.ch.level");
  await click('#mixKickLevel');
@@ -208,6 +227,7 @@ try {
  console.log('PASS individual mixer controls and isolated state; no audio');
 
 
+ await click('[data-v4-bank-button="resources"]');
  // Learn panel exists; explicit navigation into an existing tab, no transport actions.
  assert.equal(await evalJs("document.querySelector('#learn-mode select')!==null"),true);
  await click('#learn-mode .ga-learn-lesson > button');
@@ -215,6 +235,46 @@ try {
  await click('#learn-mode .ga-learn-quiz button:first-of-type');
  await click('#learn-mode .ga-learn-quiz button:last-of-type');
  assert.equal(await evalJs("JSON.parse(localStorage.getItem('ga.learn.v1')).completed.includes('orientation')"),true);
+
+ assert.equal(await evalJs("document.querySelector('#song-inspection').open"),false);
+ await click('[data-v4-bank-button="song"]');
+ await click('[data-v4-stage-button="inspect"]');
+ assert.equal(await evalJs("document.querySelector('#song-inspection').open"),true);
+ assert.equal(await evalJs("document.querySelector('#ga-inspect-analyze').disabled"),true);
+ assert.equal(await evalJs("document.querySelector('#ga-inspect-authorized').checked"),false);
+ assert.equal(await evalJs("document.querySelector('#ga-inspect-recording').accept.includes('.mp3')&&document.querySelector('#ga-inspect-recording').accept.includes('audio/mpeg')"),true);
+ assert.equal(await evalJs("typeof window.GrooveAcidTranscription.inspectAudio"),'function');
+
+ assert.equal(await evalJs("document.querySelector('#ga-inspect-results').hidden"),true);
+ assert.equal(await evalJs("document.querySelector('#ga-inspect-chapter')?.tagName"),'SELECT');
+ assert.equal(await evalJs("document.querySelector('#ga-inspect-chapter').options.length"),0);
+ assert.equal(await evalJs("document.querySelector('#songReferenceChapters')?.hidden"),true);
+ assert.equal(await evalJs("document.querySelector('#songReferenceChapters').children.length"),0);
+
+ await click('[data-v4-stage-button="import"]');
+ assert.equal(await evalJs("document.querySelector('#song-inspection').open"),false);
+ assert.equal(await evalJs("document.querySelector('#ga-import-panel').open"),true);
+ assert.equal(await evalJs("document.querySelector('#ga-import-load').disabled"),true);
+ assert.equal(await evalJs("document.querySelector('#songImportedChapters')?.hidden"),true);
+ assert.equal(await evalJs("window.GrooveSongImport.ownsTransport()"),false);
+ assert.equal(await evalJs("window.__gaAudioAttempts"),0);
+ await click('[data-v4-stage-button="match"]');
+ assert.equal(await evalJs("document.querySelector('#ga-match-panel').open"),true);
+ assert.equal(await evalJs("document.querySelector('#ga-match-analyze').disabled"),true);
+ assert.equal(await evalJs("document.querySelector('#ga-match-apply').disabled&&document.querySelector('#ga-match-download').disabled"),true);
+ await click('[data-v4-stage-button="drums"]');
+ assert.equal(await evalJs("document.querySelector('#ga-drum-blocks').open&&document.querySelector('#ga-db-build').disabled&&document.querySelector('#ga-match-panel').classList.contains('v4-stage-hidden')"),true);
+ assert.equal(await evalJs("document.querySelectorAll('#v4-song-workbench>details:not(.v4-stage-hidden)').length"),1);
+ assert.equal(await evalJs('window.__gaAudioAttempts'),0);
+ await click('#v3-tutorial-context');
+ assert.equal(await evalJs("document.querySelector('#v3-tutorial-dialog').open"),true);
+ assert.equal(await evalJs("document.querySelectorAll('#v3-tutorial-dialog .v3-tutorial-nav button').length"),22);
+ await click('#v3-tutorial-dialog .v3-tutorial-nav button:last-child');
+ assert.match(await evalJs("document.querySelector('#v3-tutorial-dialog .v3-tutorial-content').textContent"),/No authorized inspection/);
+ await click('#v3-tutorial-dialog header button');
+ assert.equal(await evalJs("document.querySelector('#v3-tutorial-dialog').open"),false);
+ assert.equal(await evalJs('window.__gaAudioAttempts'),0);
+ console.log('PASS inspect, import and tutorial are explicit, authorization required, no audio');
  await click('#mobile-live-open');
  assert.equal(await evalJs("document.querySelector('#mobile-live-console').open"),true);
  assert.equal(await evalJs("document.querySelectorAll('#mobile-live-console .ml-scene').length"),8);
@@ -226,11 +286,22 @@ try {
  assert.equal(await evalJs('window.__gaAudioAttempts'),0);
  console.log('PASS desktop controls, tab navigation, rack placement, Learn host, Live dialog; no audio');
  await dims(390,844,true);
+ await click('#v3-tutorial-context');
+ assert.equal(await evalJs("document.querySelector('#v3-tutorial-dialog').getBoundingClientRect().width<=innerWidth+2"),true);
+ await click('#v3-tutorial-dialog header button');
+ await click('[data-v4-bank-button="song"]');
+ await click('[data-v4-stage-button="inspect"]');
+ assert.equal(await evalJs("document.querySelector('#song-inspection').open"),true);
+ assert.equal(await evalJs("document.documentElement.scrollWidth<=innerWidth+2"),true,'mobile inspector page overflow');
+ await click('[data-v4-bank-button="studio"]');
+
  await click('#mobile-live-open');
  assert.equal(await evalJs("document.querySelector('#mobile-live-console').open"),true);
  const box=await evalJs("(()=>{const r=document.querySelector('#mobile-live-console').getBoundingClientRect();return {width:r.width,height:r.height,w:innerWidth,h:innerHeight}})()");
  assert(box.width<=box.w+2,'mobile dialog horizontal overflow');
  await click('#mobile-live-console .ml-back');
+ await click('[data-v4-bank-button="studio"]');
+ await click('.tabs button[data-tab="drums"]');
  const widths=await evalJs("({page:document.documentElement.scrollWidth,viewport:innerWidth,grid:document.querySelector('#drumLanes').scrollWidth,gridWidth:document.querySelector('#drumLanes').clientWidth})");
  assert(widths.page<=widths.viewport+2,'mobile page overflow: '+JSON.stringify(widths));
  assert(widths.grid>widths.gridWidth,'mobile step grid does not provide room for scrolling');
@@ -245,7 +316,7 @@ try {
  serverOffline=true; // Explicitly refuse origin responses as well as browser network emulation.
  await send('Network.emulateNetworkConditions',{offline:true,latency:0,downloadThroughput:0,uploadThroughput:0});
  await send('Page.reload',{ignoreCache:false});
- await waitFor("document.readyState==='complete'&&!!document.querySelector('#mobile-live-open')&&!!document.querySelector('#learn-mode .ga-learn-panel')",'offline reload from cache',15000);
+ await waitFor("document.readyState==='complete'&&!!document.querySelector('#mobile-live-open')&&!!document.querySelector('#learn-mode .ga-learn-panel')&&!!window.GrooveAcidTranscription&&document.querySelector('#song-inspection')?.open===false",'offline reload from cache',15000);
  assert.equal(await evalJs("navigator.onLine===false"),true);
  assert.equal(await evalJs('window.__gaAudioAttempts'),0);
  console.log('PASS real offline application-shell reload; zero audio attempts');
