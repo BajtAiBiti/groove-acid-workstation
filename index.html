@@ -1,0 +1,223 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Groove & Acid Workstation v7</title>
+  <style>
+    :root {
+      --bg: #0f1116;
+      --panel: #171b24;
+      --panel-2: #1f2532;
+      --border: #2c3446;
+      --text: #eef2f7;
+      --muted: #98a3b8;
+      --accent: #ff6a2b;
+      --accent-2: #22d3ee;
+      --accent-3: #a855f7;
+      --ok: #22c55e;
+      --warn: #f59e0b;
+      --danger: #ef4444;
+    }
+    * { box-sizing: border-box; font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif; }
+    body { margin: 0; background: var(--bg); color: var(--text); padding: 16px; }
+    .app { max-width: 1120px; margin: 0 auto; display: flex; flex-direction: column; gap: 14px; }
+    .topbar {
+      display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px;
+      background: var(--panel); border: 1px solid var(--border); border-radius: 12px; padding: 12px 14px;
+    }
+    .transport { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+    button, select {
+      background: var(--panel-2); color: var(--text); border: 1px solid var(--border);
+      border-radius: 8px; padding: 7px 11px; font-size: 13px; cursor: pointer;
+    }
+    button.primary { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 600; }
+    button.active { background: var(--accent-2); border-color: var(--accent-2); color: #091018; font-weight: 700; }
+    button.mute.on { background: var(--danger); border-color: var(--danger); color: #fff; }
+    button.solo.on { background: var(--warn); border-color: var(--warn); color: #111; font-weight: 700; }
+    .control { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--muted); }
+    .control input[type="range"] { width: 88px; accent-color: var(--accent); }
+    .control input[type="checkbox"] { accent-color: var(--accent); width: 15px; height: 15px; cursor: pointer; }
+    .tabs { display: flex; gap: 8px; }
+    .panel {
+      background: var(--panel); border: 1px solid var(--border); border-radius: 12px; padding: 14px;
+      display: flex; flex-direction: column; gap: 12px;
+    }
+    .row { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+    .chips { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; font-size: 12px; color: var(--muted); }
+    .chip { background: var(--panel-2); border: 1px dashed var(--border); border-radius: 999px; padding: 4px 10px; color: var(--text); cursor: pointer; }
+    .chip:hover { border-color: var(--accent-2); }
+    .lane {
+      display: grid; grid-template-columns: 185px 1fr; gap: 8px; align-items: center;
+      background: var(--panel-2); border: 1px solid var(--border); border-radius: 8px; padding: 6px 8px;
+      margin-bottom: 6px;
+    }
+    .poly-lane {
+      display: flex; flex-direction: column; gap: 8px;
+      background: var(--panel-2); border: 1px solid var(--border); border-radius: 8px; padding: 10px;
+    }
+    .lane-head { display: flex; align-items: center; justify-content: space-between; gap: 6px; font-size: 12px; }
+    .ms { display: flex; gap: 4px; }
+    .ms button { padding: 3px 7px; font-size: 11px; }
+    .steps { display: grid; grid-template-columns: repeat(16, 1fr); gap: 4px; }
+    .step {
+      height: 32px; border-radius: 5px; border: 1px solid var(--border); background: #10141c;
+      padding: 0; position: relative; overflow: hidden; display: flex; align-items: center; justify-content: center; font-size: 11px;
+    }
+    .step.on { background: var(--accent); border-color: #ff9a6b; color: #fff; font-weight: 600; }
+    .step.on.alt { background: var(--accent-2); border-color: #67e8f9; color: #091018; }
+    .step.on.purp { background: var(--accent-3); border-color: #d8b4fe; color: #fff; }
+    .step.on.grn { background: var(--ok); border-color: #86efac; color: #091018; }
+    .step.playhead { outline: 2px solid #fff; z-index: 2; }
+    .vel { position: absolute; left: 0; right: 0; bottom: 0; background: rgba(255,255,255,0.28); pointer-events: none; transition: height 0.1s; }
+    .bass-col { display: flex; flex-direction: column; gap: 3px; }
+    .bass-flags { display: grid; grid-template-columns: 1fr 1fr; gap: 2px; }
+    .flag-btn {
+      padding: 2px 0; font-size: 9px; border-radius: 4px; border: 1px solid var(--border);
+      background: #10141c; color: var(--muted); font-weight: 700;
+    }
+    .flag-btn.acc.on { background: var(--warn); border-color: var(--warn); color: #111; }
+    .flag-btn.sld.on { background: var(--accent-3); border-color: var(--accent-3); color: #fff; }
+    .abac { display: grid; grid-template-columns: repeat(8, 1fr); gap: 6px; }
+    .blk {
+      background: var(--panel-2); border: 1px solid var(--border); border-radius: 8px; padding: 8px;
+      text-align: center; font-size: 12px; cursor: pointer; transition: border-color 0.15s;
+    }
+    .blk:hover { border-color: var(--accent-2); }
+    .blk.now { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent) inset; }
+    .meters { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+    .meter-bar { height: 10px; background: #0d1017; border-radius: 999px; overflow: hidden; border: 1px solid var(--border); margin-top: 4px; }
+    .meter-fill { height: 100%; transition: width 0.2s; }
+    .advisor {
+      display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px;
+      background: var(--panel-2); border: 1px solid var(--border); border-radius: 8px; padding: 8px 12px; font-size: 12px;
+    }
+    .badge { padding: 3px 9px; border-radius: 999px; font-weight: 700; font-size: 11px; }
+    .hint { font-size: 11px; color: var(--muted); }
+    .hidden { display: none; }
+  </style>
+</head>
+<body>
+<div class="app">
+  <div class="topbar">
+    <div class="transport">
+      <button id="playBtn" class="primary">Play</button>
+      <label class="control">BPM <input id="bpm" type="range" min="105" max="155" value="122" /><span id="bpmVal">122</span></label>
+      <label class="control">Swing <input id="swing" type="range" min="50" max="68" value="54" /><span id="swingVal">54%</span></label>
+      <label class="control">Vol <input id="vol" type="range" min="0" max="100" value="75" /></label>
+      <button id="midiBtn">Export .mid</button>
+    </div>
+    <div class="tabs">
+      <button data-tab="drums" class="active">1. Drum Grooves (28)</button>
+      <button data-tab="acid">2. 303 & Funk Bass (20)</button>
+      <button data-tab="poly">3. Multi-Polymeter & ABAC</button>
+    </div>
+  </div>
+
+  <section id="tab-drums" class="panel">
+    <div class="row" style="justify-content:space-between">
+      <div class="row">
+        <label class="control">Drum Preset <select id="drumPreset"></select></label>
+        <label class="control" title="Closed Hat immediately chokes ringing Open Hat decay (~15ms)">
+          <input id="hatChoke" type="checkbox" checked /> Hat Choke
+        </label>
+        <label class="control" title="Velocity of off-beat 16th-note closed hats">
+          Hat Ghost <input id="hatGhostVel" type="range" min="25" max="85" value="40" /><span id="hatGhostVal">40%</span>
+        </label>
+        <label class="control" title="Velocity of downbeat kicks (steps 1, 5, 9, 13)">
+          Kick Accent <input id="kickAccVel" type="range" min="75" max="100" value="95" /><span id="kickAccVal">95%</span>
+        </label>
+      </div>
+      <div id="drumRecs" class="chips"></div>
+    </div>
+    <div id="drumLanes"></div>
+  </section>
+
+  <section id="tab-acid" class="panel hidden">
+    <div class="row">
+      <label class="control">303 / Bass Preset <select id="bassPreset"></select></label>
+      <label class="control">Wave <select id="waveType"><option value="sawtooth">Saw</option><option value="square">Square</option></select></label>
+      <label class="control">Cutoff <input id="cutoff" type="range" min="180" max="4200" value="1100" /></label>
+      <label class="control">Res <input id="res" type="range" min="1" max="18" value="8" /></label>
+      <label class="control">Drive <input id="drive" type="range" min="1" max="6" step="0.2" value="2.2" /></label>
+      <div class="ms">
+        <button id="bassMute" class="mute">M</button>
+        <button id="bassSolo" class="solo">S</button>
+      </div>
+    </div>
+    <div class="hint">Click: toggle note • Shift/Right-Click: cycle pitch (C1–C3) • <b>A</b>: Accent (cutoff+res+vol) • <b>S</b>: Slide (legato glide)</div>
+    <div id="bassGrid" class="steps"></div>
+  </section>
+
+  <section id="tab-poly" class="panel hidden">
+    <div class="row" style="justify-content:space-between">
+      <div class="row">
+        <label class="control">Song Polymeter Preset <select id="polyPreset"></select></label>
+        <label class="control" title="Automatically applies octave lifts on B, kick drop on C, and drum/bass fill on D">
+          <input id="abacArrange" type="checkbox" checked /> Auto ABAC ABAD Arrangement
+        </label>
+      </div>
+      <div class="hint">Click any A/B/C/D block to jump straight to that bar</div>
+    </div>
+    <div class="abac" id="abacBar"></div>
+    <div id="polyLanes"></div>
+    <div class="meters">
+      <div>
+        <div class="row" style="justify-content:space-between;font-size:12px"><span>Funk Meter</span><span id="funkVal">0%</span></div>
+        <div class="meter-bar"><div id="funkFill" class="meter-fill" style="background:var(--ok);width:0%"></div></div>
+      </div>
+      <div>
+        <div class="row" style="justify-content:space-between;font-size:12px"><span>Clutter Meter (Keep under 45% for clean groove)</span><span id="clutterVal">0%</span></div>
+        <div class="meter-bar"><div id="clutterFill" class="meter-fill" style="background:var(--warn);width:0%"></div></div>
+      </div>
+    </div>
+    <div class="advisor" id="clutterAdvisor"></div>
+  </section>
+</div>
+    <script src="drums.js"></script>
+  <script src="bass.js"></script>
+  <script src="poly.js"></script>
+  <script src="audio.js"></script>
+  <script src="app.js"></script>
+  <script src="scope.js"></script>
+  <script src="generators.js"></script>
+  <script src="patches.js"></script>
+  <script src="delay.js"></script>
+  <script src="arpeggiator.js"></script>
+  <script src="mixer.js"></script>
+  <script src="sampler.js"></script>
+  <script src="patterns.js"></script>
+  <script src="shortcuts.js"></script>
+  <script src="djfx.js"></script>
+  <script src="sidechain.js"></script>
+  <script src="modulator.js"></script>
+  <script src="recorder.js"></script>
+  <script src="chords.js"></script>
+  <script src="morpher.js"></script>
+  <script src="midi-live.js"></script>
+  <script src="mpk-mini-mk2.js"></script>
+  <script src="mastering.js"></script>
+  <script src="spectrum.js"></script>
+  <script src="keymap.js"></script>
+  <script src="jampads.js"></script>
+  <script src="arranger.js"></script>
+  <script src="abac-editor.js"></script>
+  <script src="drum-kit.js"></script>
+  <script src="stems.js"></script>
+  <script src="share-url.js"></script>
+  <script src="lofi-tape.js"></script>
+  <script src="ratchet.js"></script>
+  <script src="stage-viz.js"></script>
+  <script src="granular.js"></script>
+  <script src="looper.js"></script>
+  <script src="drum-euclid.js"></script>
+  <script src="stage-viz.js"></script>
+  <script src="granular.js"></script>
+  <script src="looper.js"></script>
+  <script src="drum-euclid.js"></script>
+  <script src="xy-pad.js"></script>
+  <script src="setlist.js"></script>
+  <script src="parkour-mandelbrot.js"></script>
+</body>
+</html>
+

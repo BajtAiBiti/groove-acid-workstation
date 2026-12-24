@@ -1,0 +1,239 @@
+(function () {
+  function initSongArranger() {
+    if (document.getElementById('songArrangerDock')) return;
+    const app = document.querySelector('.app');
+    if (!app) return;
+
+    const dock = document.createElement('div');
+    dock.id = 'songArrangerDock';
+    dock.style.cssText = 'background:#171b24;border:1px solid #2c3446;border-radius:12px;padding:10px 14px;display:flex;flex-direction:column;gap:8px;';
+    dock.innerHTML = `
+      <div class="row" style="justify-content:space-between;">
+        <div class="row" style="gap:8px;">
+          <strong style="font-size:12px;color:#a855f7;">Auto-Song Arranger (Playlist)</strong>
+          <label class="control" title="Automatically step through your arranged pattern timeline below">
+            <input id="songModeOn" type="checkbox" /> Song Mode
+          </label>
+          <label class="control" title="Loop back to block 1 when the song reaches the end">
+            <input id="songLoopOn" type="checkbox" checked /> Loop Song
+          </label>
+          <button id="songAddBlockBtn" style="padding:3px 9px;font-size:11px;font-weight:700;border-color:#a855f7;color:#a855f7;">+ Add Block</button>
+          <button id="songPresetClubBtn" style="padding:3px 8px;font-size:11px;">Club 8-Block Preset</button>
+        </div>
+        <div class="row" style="gap:8px;font-size:11px;color:#98a3b8;">
+          <span id="songProgressText">Stopped (0 / 0 bars)</span>
+          <button id="songRestartBtn" style="padding:3px 8px;font-size:11px;">⏮ Bar 1</button>
+        </div>
+      </div>
+      <div id="songTimeline" style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;"></div>
+    `;
+
+    const patternDock = document.getElementById('patternDock');
+    if (patternDock) {
+      app.insertBefore(dock, patternDock);
+    } else {
+      app.appendChild(dock);
+    }
+
+    const STORAGE_KEY = 'groove_studio_song_arranger_v1';
+    const SLOT_NAMES = ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H'];
+    const SLOT_COLORS = ['#ff6a2b', '#22d3ee', '#a855f7', '#22c55e', '#f59e0b', '#ec4899', '#38bdf8', '#84cc16'];
+
+    // Default club arrangement: Intro (A x2) -> Lift (B x2) -> Breakdown (C x2) -> Peak Drop (D x2)
+    let blocks = [
+      { slot: 0, bars: 2, label: 'Intro' },
+      { slot: 1, bars: 2, label: 'Lift' },
+      { slot: 2, bars: 2, label: 'Break' },
+      { slot: 3, bars: 2, label: 'Drop' }
+    ];
+
+    let curBlockIdx = 0;
+    let barInBlock = 0;
+
+    function loadSong() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (Array.isArray(parsed) && parsed.length > 0) blocks = parsed;
+        }
+      } catch (e) {}
+    }
+
+    function saveSong() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(blocks));
+      } catch (e) {}
+    }
+
+    function totalSongBars() {
+      return blocks.reduce((sum, b) => sum + (Number(b.bars) || 1), 0);
+    }
+
+    function elapsedSongBars() {
+      let count = 0;
+      for (let i = 0; i < curBlockIdx && i < blocks.length; i++) {
+        count += Number(blocks[i].bars) || 1;
+      }
+      return count + barInBlock;
+    }
+
+    function updateStatusText() {
+      const el = document.getElementById('songProgressText');
+      if (!el) return;
+      const tot = totalSongBars();
+      const cur = Math.min(tot, elapsedSongBars() + 1);
+      const b = blocks[curBlockIdx];
+      const slotChar = b ? SLOT_NAMES[b.slot] : '-';
+      el.textContent = `Block ${curBlockIdx + 1}/${blocks.length} [Pat ${slotChar}] • Bar ${cur} of ${tot}`;
+    }
+
+    function triggerBlockSlot(blockIdx) {
+      const b = blocks[blockIdx];
+      if (!b) return;
+      if (typeof window.queuePatternSlot === 'function') {
+        window.queuePatternSlot(b.slot);
+      }
+    }
+
+    function renderTimeline() {
+      const container = document.getElementById('songTimeline');
+      if (!container) return;
+
+      container.innerHTML = blocks.map((b, idx) => {
+        const isNow = idx === curBlockIdx;
+        const col = SLOT_COLORS[b.slot % SLOT_COLORS.length];
+        return `
+          <div style="background:${isNow ? '#1f2532' : '#10141c'};border:1px solid ${isNow ? col : '#2c3446'};box-shadow:${isNow ? '0 0 0 1px ' + col + ' inset' : 'none'};border-radius:8px;padding:6px 8px;display:flex;flex-direction:column;gap:4px;min-width:118px;">
+            <div class="row" style="justify-content:space-between;gap:4px;">
+              <span onclick="jumpSongBlock(${idx})" style="cursor:pointer;font-size:11px;font-weight:800;color:${col};" title="Click to jump to this block">#${idx + 1} ${b.label || 'Part'}</span>
+              <button onclick="removeSongBlock(${idx})" style="padding:1px 5px;font-size:10px;color:#98a3b8;border:none;background:transparent;" title="Delete block">✕</button>
+            </div>
+            <div class="row" style="gap:4px;">
+              <select onchange="updateSongBlock(${idx}, 'slot', this.value)" style="padding:2px 4px;font-size:11px;font-weight:700;color:${col};">
+                ${SLOT_NAMES.map((name, sIdx) => `<option value="${sIdx}" ${b.slot === sIdx ? 'selected' : ''}>Pat ${name}</option>`).join('')}
+              </select>
+              <select onchange="updateSongBlock(${idx}, 'bars', this.value)" style="padding:2px 4px;font-size:11px;">
+                ${[1, 2, 4, 8].map(n => `<option value="${n}" ${Number(b.bars) === n ? 'selected' : ''}>${n} Bar${n > 1 ? 's' : ''}</option>`).join('')}
+              </select>
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      updateStatusText();
+    }
+
+    window.updateSongBlock = (idx, field, val) => {
+      if (!blocks[idx]) return;
+      blocks[idx][field] = Number(val);
+      saveSong();
+      renderTimeline();
+    };
+
+    window.removeSongBlock = (idx) => {
+      if (blocks.length <= 1) return;
+      blocks.splice(idx, 1);
+      if (curBlockIdx >= blocks.length) curBlockIdx = 0;
+      barInBlock = 0;
+      saveSong();
+      renderTimeline();
+    };
+
+    window.jumpSongBlock = (idx) => {
+      if (!blocks[idx]) return;
+      curBlockIdx = idx;
+      barInBlock = 0;
+      triggerBlockSlot(curBlockIdx);
+      renderTimeline();
+    };
+
+    document.getElementById('songAddBlockBtn').onclick = () => {
+      const nextSlot = blocks.length % 8;
+      const labels = ['Intro', 'Groove', 'Lift', 'Break', 'Build', 'Drop', 'Peak', 'Outro'];
+      blocks.push({ slot: nextSlot, bars: 2, label: labels[blocks.length % labels.length] });
+      saveSong();
+      renderTimeline();
+    };
+
+    document.getElementById('songPresetClubBtn').onclick = () => {
+      blocks = [
+        { slot: 0, bars: 2, label: 'Intro' },
+        { slot: 1, bars: 2, label: 'Lift' },
+        { slot: 2, bars: 2, label: 'Break' },
+        { slot: 3, bars: 2, label: 'Drop' },
+        { slot: 1, bars: 2, label: 'Drive' },
+        { slot: 2, bars: 1, label: 'Tension' },
+        { slot: 3, bars: 4, label: 'Climax' },
+        { slot: 0, bars: 1, label: 'Outro' }
+      ];
+      curBlockIdx = 0;
+      barInBlock = 0;
+      saveSong();
+      renderTimeline();
+    };
+
+    document.getElementById('songRestartBtn').onclick = () => {
+      curBlockIdx = 0;
+      barInBlock = 0;
+      if (document.getElementById('songModeOn').checked) {
+        triggerBlockSlot(0);
+      }
+      renderTimeline();
+    };
+
+    document.getElementById('songModeOn').onchange = (e) => {
+      if (e.target.checked) {
+        curBlockIdx = 0;
+        barInBlock = 0;
+        triggerBlockSlot(0);
+        renderTimeline();
+      }
+    };
+
+    // Hook into tick() to advance song timeline cleanly at every bar boundary (s16 === 0)
+    const origTick = window.tick;
+    if (typeof origTick === 'function') {
+      window.tick = function () {
+        const songOn = document.getElementById('songModeOn');
+        if (songOn && songOn.checked && typeof step !== 'undefined' && (step % 16 === 0) && blocks.length > 0) {
+          if (step === 0 && curBlockIdx === 0 && barInBlock === 0) {
+            triggerBlockSlot(0);
+          } else {
+            barInBlock++;
+            const curBlock = blocks[curBlockIdx] || blocks[0];
+            if (barInBlock >= (Number(curBlock.bars) || 1)) {
+              barInBlock = 0;
+              curBlockIdx++;
+              if (curBlockIdx >= blocks.length) {
+                const loopOn = document.getElementById('songLoopOn');
+                if (loopOn && loopOn.checked) {
+                  curBlockIdx = 0;
+                  triggerBlockSlot(0);
+                } else {
+                  curBlockIdx = 0;
+                  songOn.checked = false;
+                  const playBtn = document.getElementById('playBtn');
+                  if (playBtn && typeof playing !== 'undefined' && playing) playBtn.click();
+                }
+              } else {
+                triggerBlockSlot(curBlockIdx);
+              }
+            }
+          }
+          renderTimeline();
+        }
+        origTick();
+      };
+    }
+
+    loadSong();
+    renderTimeline();
+  }
+
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', initSongArranger);
+  } else {
+    initSongArranger();
+  }
+})();
