@@ -122,18 +122,24 @@ try {
  await waitFor("!!document.querySelector('#v2-workspace') && document.querySelectorAll('.v2-rotary').length>=6",'V2 navigation and rotary controls');
  assert.equal(await evalJs("document.getElementById('bpm').type"),'range');
  const beforeBpm=await evalJs("document.getElementById('bpm').value");
- const knobPoint=await evalJs("(()=>{const e=document.getElementById('bpm').previousElementSibling;if(!e?.classList.contains('v2-rotary'))return null;e.scrollIntoView({block:'center',inline:'center'});const r=e.getBoundingClientRect();return {x:r.x+r.width/2,y:r.y+r.height/2};})()");
- assert(knobPoint,'BPM rotary absent');
+ // Assert the painted rotary face is actually the hit target, then perform a
+ // trusted CDP drag. A pointer trace distinguishes layout/hit-target issues
+ // from pointer-capture or range-forwarding failures without weakening QA.
+ await evalJs("(()=>{const e=document.getElementById('bpm').previousElementSibling;if(!e?.classList.contains('v2-rotary'))throw Error('BPM rotary absent');e.scrollIntoView({block:'center',inline:'center',behavior:'instant'});window.__gaRotaryTrace=[];for(const type of ['pointerdown','pointermove','gotpointercapture','lostpointercapture','pointerup','pointercancel'])window.addEventListener(type,ev=>{if(window.__gaRotaryTrace.length<20)window.__gaRotaryTrace.push({type:ev.type,tag:ev.target.tagName,cls:String(ev.target.className),pointerId:ev.pointerId,buttons:ev.buttons,button:ev.button,trusted:ev.isTrusted,x:ev.clientX,y:ev.clientY});},true);})()");
+ await sleep(100);
+ const knobPoint=await evalJs("(()=>{const e=document.getElementById('bpm').previousElementSibling,f=e.querySelector('.v2-rotary-face'),r=f.getBoundingClientRect();const x=r.x+r.width/2,y=r.y+r.height/2,hit=document.elementFromPoint(x,y);return {x,y,hit:hit?.closest('.v2-rotary')===e,target:hit?.tagName+' '+hit?.className};})()");
+ assert(knobPoint.hit,'BPM rotary face is not the hit target: '+JSON.stringify(knobPoint));
  await send('Input.dispatchMouseEvent',{type:'mouseMoved',x:knobPoint.x,y:knobPoint.y});
  await send('Input.dispatchMouseEvent',{type:'mousePressed',x:knobPoint.x,y:knobPoint.y,button:'left',buttons:1,clickCount:1});
- await send('Input.dispatchMouseEvent',{type:'mouseMoved',x:knobPoint.x,y:knobPoint.y-30,buttons:1});
- await send('Input.dispatchMouseEvent',{type:'mouseReleased',x:knobPoint.x,y:knobPoint.y-30,button:'left',clickCount:1});
- assert.notEqual(await evalJs("document.getElementById('bpm').value"),beforeBpm,'rotary drag did not update native BPM range');
+ for(const offset of [10,20,30])await send('Input.dispatchMouseEvent',{type:'mouseMoved',x:knobPoint.x,y:knobPoint.y-offset,button:'none',buttons:1});
+ await send('Input.dispatchMouseEvent',{type:'mouseReleased',x:knobPoint.x,y:knobPoint.y-30,button:'left',buttons:0,clickCount:1});
+ const afterBpm=await evalJs("document.getElementById('bpm').value");
+ assert.notEqual(afterBpm,beforeBpm,'rotary drag did not update native BPM range; trace '+JSON.stringify(await evalJs('window.__gaRotaryTrace')));
  assert.equal(await evalJs("document.querySelector('#v2-live-slot #mobile-live-open')!==null"),true,'Live mode button missing');
  console.log('PASS V2 functional rotary, native range and direct Live mode entry');
  await waitFor("document.querySelectorAll('#v2-command-center input[data-cc-proxy]').length>30",'command centre discovers native controls');
  const ccTempo='#v2-command-center input[aria-label="Tempo"]';
- assert.equal(await evalJs("document.querySelector("+JSON.stringify(ccTempo)+").value"),await evalJs("document.getElementById('bpm').value"));
+ await waitFor("document.querySelector("+JSON.stringify(ccTempo)+").value===document.getElementById('bpm').value",'native tempo sync');
  const beforeProxy=await evalJs("document.getElementById('bpm').value");
  const cp=await evalJs("(()=>{const e=document.querySelector("+JSON.stringify(ccTempo)+");e.scrollIntoView({block:'center'});const r=e.getBoundingClientRect();return {x:r.x+r.width*.22,y:r.y+r.height*.5}})()");
  await send('Input.dispatchMouseEvent',{type:'mousePressed',x:cp.x,y:cp.y,button:'left',clickCount:1});
@@ -153,6 +159,16 @@ try {
  await evalJs("(()=>{const e=document.getElementById('v2-cc-search');e.value='';e.dispatchEvent(new Event('input',{bubbles:true}));return true;})()");
  assert.equal(await evalJs('window.__gaAudioAttempts'),0);
  console.log('PASS central slider mirrors original, right-click menu closes with Escape, search works; no audio');
+ await click('#v2-cc-legend summary');
+ assert.equal(await evalJs("document.getElementById('v2-cc-legend').open"),true);
+ await click('#v2-cc-legend [data-legend-group="FX"]');
+ assert.equal(await evalJs("Array.from(document.querySelectorAll('#v2-command-center .v2-cc-row:not([hidden])')).some(e=>e.textContent.includes('Dub delay'))"),true);
+ await click('#v2-cc-legend [data-legend-group="Global"]');
+ await click('#v2-cc-legend summary');
+ assert.equal(await evalJs("document.getElementById('v2-cc-legend').open"),false);
+ assert.equal(await evalJs('window.__gaAudioAttempts'),0);
+ console.log('PASS interactive symbol legend selects existing controls, no audio');
+
 
  assert.equal(await evalJs("document.documentElement.scrollWidth<=innerWidth+2"),true,'desktop overflow');
  await click('.tabs button[data-tab="acid"]');
@@ -162,7 +178,10 @@ try {
  const oldEnv=await evalJs("window.Groove303.getSettings().envMod");
  await click('#v2-303-envMod');
  assert.notEqual(await evalJs("window.Groove303.getSettings().envMod"),oldEnv,'303 envelope control did not change settings');
- await click('#v2-303-reset');
+ await evalJs("document.getElementById('v2-303-reset').focus()");
+ await send('Input.dispatchKeyEvent',{type:'keyDown',key:' ',code:'Space',windowsVirtualKeyCode:32});
+ await send('Input.dispatchKeyEvent',{type:'keyUp',key:' ',code:'Space',windowsVirtualKeyCode:32});
+ assert.equal(await evalJs('window.__gaAudioAttempts'),0);
  assert.equal(await evalJs("window.Groove303.getSettings().envMod"),oldEnv);
  console.log('PASS 303 control mount, real envelope adjustment and reset; no audio');
 

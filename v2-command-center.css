@@ -138,3 +138,15 @@
   #v2-command-center .v2-cc-group[aria-pressed="true"] {border:3px solid Highlight;}
   #v2-command-center button:focus-visible,#v2-command-center input:focus-visible,#v2-command-menu button:focus-visible {outline:3px solid Highlight;}
 }
+
+/* Map legend: collapsed native disclosure, no duplicated live controls. */
+#v2-command-center .v2-cc-legend {min-width:0;border:1px solid #718478;border-radius:5px;background:#1a2820;color:var(--cc-ink);}
+#v2-command-center .v2-cc-legend summary {box-sizing:border-box;min-height:44px;padding:12px;cursor:pointer;font:750 13px/1.45 system-ui,sans-serif;}
+#v2-command-center .v2-cc-legend summary:focus-visible {outline:3px solid #f1ffbd;outline-offset:2px;}
+#v2-command-center .v2-cc-legend-note {margin:0;padding:0 12px 8px;color:var(--cc-muted);font:600 12px/1.45 system-ui,sans-serif;}
+#v2-command-center .v2-cc-legend-grid {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,235px),1fr));gap:7px;padding:0 10px 10px;}
+#v2-command-center .v2-cc-legend-entry {min-width:0;border:1px solid #596f5c;border-radius:4px;padding:7px;background:#24372a;}
+#v2-command-center .v2-cc-legend-jump {box-sizing:border-box;width:100%;min-height:44px;text-align:left;color:#eaf3de;background:#354637;border:1px solid #849b85;font:750 13px/1.3 system-ui,sans-serif;}
+#v2-command-center .v2-cc-legend-entry ul {margin:5px 0 0;padding-left:18px;color:var(--cc-ink);font:600 12px/1.45 system-ui,sans-serif;overflow-wrap:anywhere;}
+#v2-command-center .v2-cc-legend-entry li+li {margin-top:4px;}
+@media (max-width:680px){#v2-command-center .v2-cc-legend-grid{grid-template-columns:1fr;}}

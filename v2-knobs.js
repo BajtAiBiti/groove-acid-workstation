@@ -49,10 +49,12 @@
       event.preventDefault();
       const v=Number(input.value);if(!Number.isFinite(v))return;
       drag={id:event.pointerId,x:event.clientX,y:event.clientY,v,changed:false};
-      try{knob.setPointerCapture(event.pointerId);}catch{drag=null;}
-      if(drag)knob.classList.add('is-adjusting');
+      // Pointer capture is an enhancement, not a prerequisite: window-level
+      // listeners below keep a trusted drag working if capture is unavailable.
+      try{knob.setPointerCapture(event.pointerId);}catch{}
+      knob.classList.add('is-adjusting');
     });
-    knob.addEventListener('pointermove',event=>{
+    function move(event){
       if(!event.isTrusted||!drag||event.pointerId!==drag.id||input.disabled)return;
       const b=bounds(input);if(!(b.max>b.min))return;
       const movement=(drag.y-event.clientY)+(event.clientX-drag.x)*.5;
@@ -61,16 +63,24 @@
         input.value=String(next);drag.changed=true;
         input.dispatchEvent(new Event('input',{bubbles:true}));sync();
       }
-    });
+    }
+    // Capture on window handles an out-of-face movement even if pointer
+    // capture is unavailable. The element listener is retained; equality
+    // check prevents a second input event for the same value.
+    window.addEventListener('pointermove',move,true);
+    knob.addEventListener('pointermove',move);
     function finish(event){
       if(!event.isTrusted||!drag||event.pointerId!==drag.id)return;
       const changed=drag.changed;drag=null;knob.classList.remove('is-adjusting');
       if(changed)input.dispatchEvent(new Event('change',{bubbles:true}));
       sync();
     }
+    window.addEventListener('pointerup',finish,true);
+    window.addEventListener('pointercancel',finish,true);
     knob.addEventListener('pointerup',finish);
     knob.addEventListener('pointercancel',finish);
     knob.addEventListener('lostpointercapture',finish);
+    window.addEventListener('blur',()=>{if(drag){drag=null;knob.classList.remove('is-adjusting');sync();}});
     // Cancel label click after pointer manipulation; keyboard still uses native slider.
     knob.addEventListener('click',event=>event.preventDefault());
     input.addEventListener('input',sync);input.addEventListener('change',sync);

@@ -66,3 +66,36 @@ test('new navigation keyboard input stays local, old controls unaffected',()=>{
  s.captures.keydown.fn({target:s.oldPlay,stopImmediatePropagation:()=>n++});
  assert.equal(n,1);
 });
+
+test('setlist retains stable instrument keys and warns rather than guessing legacy positions',()=>{
+  const text=fs.readFileSync(path.join(__dirname,'..','setlist.js'),'utf8');
+  const control=(id,value,opt={})=>({id,value,name:'',dataset:opt.dataset||{},isConnected:true,events:[],getAttribute:k=>opt.attrs?.[k]||null,
+    closest:sel=>opt.excluded&&sel.includes(opt.excluded)?{}:sel==='.deuclid-row'?opt.lane:null,
+    matches:()=>false,dispatchEvent(e){this.events.push(e.type);if(e.type==='change'&&opt.onchange)opt.onchange();}});
+  const bpm=control('bpm','122'),tempoMirror=control('','100',{excluded:'#v2-command-center'}),
+    drumEditor=control('drumEditTune','4',{excluded:'#drumVoiceEditor'}),
+    mobileMirror=control('','55',{excluded:'#mobile-live-console'}),
+    filter=control('cutoff','1100'),unidentified=control('','41'),
+    newPitch=control('','1.25',{attrs:{oninput:"updateSampleParam(0, 'pitch', Number(this.value));"}}),
+    euclid=control('','7',{dataset:{ctrl:'pulses'},lane:{dataset:{laneIdx:'0'}}});
+  let controls=[bpm,tempoMirror,filter,unidentified,drumEditor,mobileMirror,newPitch,euclid];
+  const compat={textContent:''},saved=[];
+  const doc={readyState:'loading',addEventListener(){},getElementById:id=>id==='setlist-compat-status'?compat:null,
+    querySelector:sel=>sel.startsWith('#bpm')?bpm:null,
+    querySelectorAll:sel=>sel.startsWith('input[type="range"]')?controls:[]};
+  const window={location:{hash:''}};
+  vm.runInNewContext(text,{window,document:doc,localStorage:{setItem:(k,v)=>saved.push(v)},Event:class{constructor(type){this.type=type;}},Date,Math});
+  const snap=window.SetlistManager.capture('Existing set');
+  assert.equal(snap.controlsVersion,2);
+  assert.deepEqual(Object.keys(snap.controls).sort(),['bpm','cutoff','euclid:0:pulses','sample:0:pitch']);
+  snap.controls.ctrl_3='999'; // Simulate older positional data retained in storage.
+  newPitch.isConnected=false;
+  const rebuilt=control('','1.5',{attrs:{oninput:"updateSampleParam(0, 'pitch', Number(this.value));"}});
+  controls=[unidentified,drumEditor,rebuilt,euclid,filter,bpm,mobileMirror,tempoMirror];
+  euclid.value='11';filter.value='3200';
+  window.SetlistManager.recall(snap.id);
+  assert.equal(rebuilt.value,'1.25');assert.equal(euclid.value,'7');assert.equal(filter.value,'1100');
+  assert.equal(unidentified.value,'41');assert.equal(drumEditor.value,'4');assert.equal(mobileMirror.value,'55');
+  assert.match(compat.textContent,/saved data is preserved/);assert.equal(snap.controls.ctrl_3,'999');
+  assert.equal(saved.length,1); // Recall does not rewrite user snapshots.
+});

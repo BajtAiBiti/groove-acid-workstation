@@ -44,3 +44,18 @@ test('disabled range cannot be adjusted; visibility stops periodic refresh',()=>
  x.input.value='5';x.refresh();assert.equal(x.knob.children[1].textContent,'2.2');
  x.doc.visibilityState='visible';x.events.find(e=>e[0]==='visibilitychange')[1]();assert.equal(x.knob.children[1].textContent,'5');
 });
+
+test('trusted drag survives capture failure and crosses face; no duplicate input/finish',()=>{
+ const x=setup();
+ x.knob.setPointerCapture=()=>{throw Error('capture unavailable');};
+ x.knob.emit('pointerdown');assert.equal(x.knob.classes.has('is-adjusting'),true);
+ const move=x.events.find(e=>e[0]==='pointermove')[1],up=x.events.find(e=>e[0]==='pointerup')[1];
+ const evt={isTrusted:true,pointerId:1,clientX:0,clientY:40,button:0,preventDefault(){}};
+ move({...evt,isTrusted:false});assert.equal(x.input.value,'2.2');
+ move({...evt,pointerId:2});assert.equal(x.input.value,'2.2');
+ move(evt);assert.equal(Number(x.input.value),3.8);assert.equal(x.counts.input,1);
+ x.knob.emit('pointermove',{clientY:40});assert.equal(x.counts.input,1);
+ up(evt);x.knob.emit('pointerup');x.knob.emit('lostpointercapture');
+ assert.equal(x.counts.change,1);assert.equal(x.knob.classes.has('is-adjusting'),false);
+ move({...evt,clientY:0});assert.equal(x.counts.input,1);
+});

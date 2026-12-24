@@ -9,6 +9,18 @@
     ['Global','◎'],['Drums','▥'],['303','≋'],['Poly','▧'],['Mixer','☷'],['FX','✦'],
     ['Samples / Chords','♪'],['Other','⋯'],['Favorites','★']
   ];
+  // Map key: legend navigation selects a CC group only, never a sound or effect.
+  const LEGEND={
+    Global:['BPM — beats per minute (tempo); Swing % — timing offset; Master % — final output level.','▶ / ■ — play / stop; % = relative amount, × = multiplier.'],
+    Drums:['● / step cell — active hit; Velocity % — hit strength; Tune st — drum pitch in semitones.','Decay % — how long a drum rings; Kick accent / Hat ghost — groove-level emphasis; M / S — mute / solo.'],
+    '303':['Cutoff Hz — filter brightness; Res / Q — emphasizes the filter edge; Drive × — saturation.','Env % / Decay ms — filter movement and settling; A / Accent — emphasized note; S / Slide — glide between notes.','Tune st / ct — pitch; Gate % — note length; Attack / Release ms — onset and ending.'],
+    Poly:['Poly — independent step-cycle lengths; ABAC / ABAD — arrangement sections; M / S — mute / solo.'],
+    Mixer:['Level % — channel loudness; Pan L/R — stereo position; M / S — mute / solo.','EQ Low/Mid/High dB — bass, middle and treble boost/cut; Q — EQ width; Limiter dB — peak threshold, not a clipping guarantee.'],
+    FX:['Dub delay — echo; Mix % — effect amount; DJ filter — center bypass, left low-pass, right high-pass.','Sidechain — volume ducking; Depth % / recovery — amount and recovery speed; Tape Wow — pitch drift; Vinyl — crackle.','Granular — grain cloud; Size / Shimmer / Tone — grain length, octave layer, brightness; Freeze — hold cloud.','Loop — repeat captured audio; Half — half-speed; Reverse — backward buffer; Brake — spin-down; Stutter 1/4…1/32 — repeat divisions.'],
+    'Samples / Chords':['Pitch × — sample playback ratio; Level % — volume; Cutoff Hz / Decay s — chord brightness and tail.'],
+    Other:['⋯ Actions — context menu for a control; ↗ Locate original — jump to the real control; ↺ Reset — restore its verified default when available.'],
+    Favorites:['★ / ☆ — saved favorite / remove favorite; favorites are shortcuts, not a new sound or duplicate state.']
+  };
   // Fixed defaults verified from original product controls/specs; never infer a
   // contextual default from the current value or dynamically generated markup.
   const KNOWN={
@@ -122,7 +134,7 @@
   // Install before original capture handlers so Enter, Space, search typing,
   // arrow keys and right-click menu navigation cannot invoke Studio shortcuts.
   root.addEventListener('keydown',event=>{
-    const within=event.target?.closest?.('#v2-command-center,#v2-command-menu');
+    const within=event.target?.closest?.('#v2-command-center,#v2-command-menu,#v2-303-controls,#grooveMixer');
     if(event.key==='Escape'&&menu&&!menu.hidden){event.preventDefault();event.stopImmediatePropagation();closeMenu();return;}
     if(within)event.stopImmediatePropagation();
   },true);
@@ -301,6 +313,23 @@
       const button=trustedButton(symbol+' '+name,()=>{selected=name;search.value='';filter();},{class:'v2-cc-group','aria-pressed':String(name===selected)});
       pills.set(name,button);groupsNode.appendChild(button);
     }
+    const legend=own('details','',{id:'v2-cc-legend',class:'v2-cc-legend'});
+    legend.appendChild(own('summary','ⓘ Map legend — symbols and controls'));
+    const legendHint=own('p','Select a heading to show its controls. This does not start playback or change a setting.',{class:'v2-cc-legend-note'});
+    const legendGrid=own('div','',{class:'v2-cc-legend-grid'});
+    for(const [name,symbol] of GROUPS){
+      const entry=own('div','',{class:'v2-cc-legend-entry'});
+      const heading=trustedButton(symbol+' '+name,()=>{
+        selected=name;search.value='';filter();
+        pills.get(name)?.focus?.({preventScroll:true});
+      },{class:'v2-cc-legend-jump','data-legend-group':name,'aria-label':'Show '+name+' controls'});
+      const list=own('ul');
+      for(const line of LEGEND[name])list.appendChild(own('li',line));
+      entry.append(heading,list);legendGrid.appendChild(entry);
+    }
+    legend.append(legendHint,legendGrid);
+    panel.insertBefore(legend,groupsNode);
+
     search.addEventListener('input',filter);
     // Right-click source ranges and real adjacent rotary faces only. Existing
     // sequencer right-click/pitch controls and browser context menus remain.
