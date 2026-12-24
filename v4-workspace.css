@@ -184,3 +184,10 @@
 .v4-shell-active .app [data-v4-bank]{min-width:0;max-width:100%}
 .v4-shell-active #drumLanes,.v4-shell-active #bassGrid{max-width:100%;overflow-x:auto}
 .v4-shell-active #ga-db-grid .ga-db-lane{position:sticky;left:0;background:#32291f;z-index:1}
+
+/* Measured sticky clearance keeps scrollIntoView, anchor links and native
+   keyboard focus out from underneath the masthead. A tall compact header
+   becomes a normal flowing console rather than obscuring the controls. */
+html {scroll-padding-top:var(--v4-sticky-offset,16px);}
+.v4-shell-active #workstation-console.v4-header-tall{position:relative;top:auto;}
+.v4-shell-active [data-v4-bank]{scroll-margin-top:12px;}

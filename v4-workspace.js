@@ -53,6 +53,16 @@
     if(stageMap.has(id))return 'song';
     return 'resources'; // Unexpected direct module stays discoverable in resources.
   }
+  function updateStickyInset(){
+    if(!topbar?.getBoundingClientRect||!doc.documentElement?.style)return;
+    const height=topbar.getBoundingClientRect().height, viewport=root.innerHeight||doc.documentElement.clientHeight||0;
+    // A tall sticky console makes controls below it impossible to target on
+    // shorter screens. Keep real controls reachable; expanded drawers scroll.
+    const tall=viewport>0&&height>viewport*.45;
+    topbar.classList.toggle('v4-header-tall',tall);
+    const sticky=typeof root.getComputedStyle==='function'&&root.getComputedStyle(topbar).position==='sticky';
+    doc.documentElement.style.setProperty('--v4-sticky-offset',(sticky?Math.ceil(height)+12:12)+'px');
+  }
   function refreshVisibility(){
     if(!mounted)return;
     for(const el of app.children){const key=classify(el);if(key)markModule(el,key);}
@@ -78,6 +88,7 @@
     if(more)more.setAttribute('aria-expanded',String(transportOpen));
     const label=BANKS.find(e=>e[0]===bank)?.[1]||bank;
     write(status,label+(bank==='song'?' · '+(STAGES.find(e=>e[0]===stage)?.[2]||stage):''));
+    updateStickyInset();
   }
   function setBank(key){
     if(!BANKS.some(e=>e[0]===key))return false;
@@ -215,6 +226,8 @@
       if(tab&&bank!=='studio')setBank('studio');
     },true);
     root.addEventListener('hashchange',navigateHash);
+    root.addEventListener('resize',updateStickyInset);
+    if(typeof root.ResizeObserver==='function')new root.ResizeObserver(updateStickyInset).observe(topbar);
     const observer=new MutationObserver(records=>{
       if(queued||changing)return;
       // Only rescan new/removed direct modules or controls, not playhead or

@@ -3,7 +3,7 @@
    RELEASE is generated from every cached asset plus this worker's template; integration must keep
    CORE_ASSETS aligned with index.html's local script and style references. */
 'use strict';
-const RELEASE = 'sha256-a8250837bc3fc7266e8ca07e';
+const RELEASE = 'sha256-b1f4bec59406e165512ef60f';
 const CORE_ASSETS = Object.freeze([
   "index.html",
   "workstation.css",

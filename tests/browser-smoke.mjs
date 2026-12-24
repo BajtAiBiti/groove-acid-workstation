@@ -87,13 +87,18 @@ try {
   const start=Date.now();while(Date.now()-start<ms){if(await evalJs(expression))return;await sleep(100);}
   throw Error('Timed out: '+why);
  }
- async function click(selector){
-  await waitFor(`!!document.querySelector(${JSON.stringify(selector)})`,'missing '+selector);
-  const point=await evalJs(`(()=>{const e=document.querySelector(${JSON.stringify(selector)});if(!e||e.disabled||!e.getClientRects().length)return null;e.scrollIntoView({block:'center',inline:'center'});const r=e.getBoundingClientRect();return {x:r.x+r.width/2,y:r.y+r.height/2};})()`);
+ async function click(selector,fraction=.5){
+  const q=JSON.stringify(selector);
+  await waitFor(`!!document.querySelector(${q})`,'missing '+selector);
+  await evalJs(`(()=>{const e=document.querySelector(${q});if(e&&!e.disabled&&e.getClientRects().length)e.scrollIntoView({block:'center',inline:'center',behavior:'instant'});})()`);
+  await sleep(75);
+  const point=await evalJs(`(()=>{const e=document.querySelector(${q});if(!e||e.disabled||!e.getClientRects().length)return null;const r=e.getBoundingClientRect(),x=r.x+r.width*${fraction},y=r.y+r.height/2,hit=document.elementFromPoint(x,y),header=document.getElementById('workstation-console'),hr=header?.getBoundingClientRect();return {x,y,hit:hit===e||e.contains(hit),target:hit?.tagName+' '+hit?.id+' '+String(hit?.className),header:hr&&{top:hr.top,bottom:hr.bottom,height:hr.height,position:getComputedStyle(header).position},scrollPadding:getComputedStyle(document.documentElement).scrollPaddingTop};})()`);
   assert(point,'not visible/enabled: '+selector);
+  assert(point.hit,'native click target occluded: '+selector+' '+JSON.stringify(point));
   await send('Input.dispatchMouseEvent',{type:'mouseMoved',x:point.x,y:point.y});
-  await send('Input.dispatchMouseEvent',{type:'mousePressed',x:point.x,y:point.y,button:'left',clickCount:1});
-  await send('Input.dispatchMouseEvent',{type:'mouseReleased',x:point.x,y:point.y,button:'left',clickCount:1});
+  await send('Input.dispatchMouseEvent',{type:'mousePressed',x:point.x,y:point.y,button:'left',buttons:1,clickCount:1});
+  await send('Input.dispatchMouseEvent',{type:'mouseReleased',x:point.x,y:point.y,button:'left',buttons:0,clickCount:1});
+  return point;
  }
  async function dims(width,height,mobile){
   await send('Emulation.setDeviceMetricsOverride',{width,height,deviceScaleFactor:1,mobile});
@@ -179,8 +184,10 @@ try {
  assert.equal(await evalJs("document.querySelectorAll('#bassGrid .bass-col').length"),16);
  assert.equal(await evalJs("document.querySelectorAll('#v2-303-controls input[type=range]').length"),9);
  const oldEnv=await evalJs("window.Groove303.getSettings().envMod");
- await click('#v2-303-envMod');
- assert.notEqual(await evalJs("window.Groove303.getSettings().envMod"),oldEnv,'303 envelope control did not change settings');
+ await evalJs("(()=>{window.__gaEnvTrace=[];for(const type of ['pointerdown','pointerup','input','change'])window.addEventListener(type,e=>{if(window.__gaEnvTrace.length<16)window.__gaEnvTrace.push({type:e.type,id:e.target.id,tag:e.target.tagName,trusted:e.isTrusted,value:e.target.id==='v2-303-envMod'?e.target.value:null,x:e.clientX,y:e.clientY});},true);})()");
+ const envHit=await click('#v2-303-envMod',.78);
+ assert.notEqual(await evalJs("window.Groove303.getSettings().envMod"),oldEnv,'303 envelope control did not change settings; hit '+JSON.stringify(envHit)+' trace '+JSON.stringify(await evalJs('window.__gaEnvTrace')));
+ assert.equal(Number(await evalJs("document.getElementById('v2-303-envMod').value")),await evalJs("window.Groove303.getSettings().envMod"),'native envelope and actual settings diverged');
  await evalJs("document.getElementById('v2-303-reset').focus()");
  await send('Input.dispatchKeyEvent',{type:'keyDown',key:' ',code:'Space',windowsVirtualKeyCode:32});
  await send('Input.dispatchKeyEvent',{type:'keyUp',key:' ',code:'Space',windowsVirtualKeyCode:32});
