@@ -55,13 +55,24 @@ with sync_playwright() as pw:
         if (messages.length !== 1 || localStorage[key] !== original) return false;
         messages.length = 0;
         bassAcc[0] = patch.bassAcc[0];
-        for (const change of [() => patch.bassSld[1] = 9, () => patch.bassAcc[0] = 2,
+        const snapshot = () => JSON.stringify([laneState, bassSteps, bassAcc, bassSld, POLY_LANES,
+            $('bpm').value, $('bpmVal').textContent, last303Freq]);
+        $('bpm').value = 120;
+        last303Freq = 123;
+        const before = snapshot();
+        for (const change of [() => patch.polyLanes[0].name = 'Unexpected label',
+                              () => patch.polyLanes[1].color = 'unexpected-class',
+                              () => patch.polyLanes[2].extra = 'unexpected',
+                              () => patch.polyLanes[0].mute = 'false',
+                              () => patch.polyLanes[1].solo = 1,
+                              () => patch.bassSld[1] = 9, () => patch.bassAcc[0] = 2,
                               () => patch.polyLanes[0].sound = 'unknown']) {
             change();
             localStorage[key] = JSON.stringify(data);
             $('userPatchSelect').value = prompt();
             $('userPatchSelect').onchange();
             if (messages.length !== 1 || $('userPatchSelect').value) return false;
+            if (snapshot() !== before || localStorage[key] !== JSON.stringify(data)) return false;
             messages.length = 0;
             Object.assign(patch, JSON.parse(original)[prompt()]);
         }

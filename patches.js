@@ -51,6 +51,8 @@
     sel.value = selectedName;
   }
 
+  // The UI owns lane labels and classes. Only restore editable sequencer state.
+  const laneFields = new Set(['name', 'color', 'sound', 'len', 'steps', 'mute', 'solo', 'scale']);
   function validPatch(p) {
     const sequence = (values, size, max = 127) => Array.isArray(values) && values.length === size &&
       values.every(v => Number.isInteger(v) && v >= 0 && v <= max);
@@ -65,7 +67,10 @@
       p.laneState.every(l => l && sequence(l.steps, 16)) &&
       sequence(p.bassSteps, 16) && sequence(p.bassAcc, 16, 1) && sequence(p.bassSld, 16, 1) &&
       Array.isArray(p.polyLanes) && p.polyLanes.length === POLY_LANES.length &&
-      p.polyLanes.every(l => l && l.len > 0 && sequence(l.steps, l.len) &&
+      p.polyLanes.every((l, i) => l && Object.keys(l).every(key => laneFields.has(key)) &&
+        l.name === POLY_LANES[i].name && l.color === POLY_LANES[i].color &&
+        typeof l.mute === 'boolean' && typeof l.solo === 'boolean' &&
+        l.len > 0 && sequence(l.steps, l.len) &&
         Array.isArray(l.scale) && l.scale.length > 0 && l.scale.every(Number.isFinite) &&
         ['pluck', 'fm', 'chord', 'acidhigh', 'perc'].includes(l.sound));
   }
@@ -145,7 +150,13 @@
     bassSld = [...p.bassSld];
 
     p.polyLanes.forEach((pl, i) => {
-      if (POLY_LANES[i]) Object.assign(POLY_LANES[i], pl, { steps: [...pl.steps], scale: [...pl.scale] });
+      const lane = POLY_LANES[i];
+      lane.sound = pl.sound;
+      lane.len = pl.len;
+      lane.mute = pl.mute;
+      lane.solo = pl.solo;
+      lane.steps = [...pl.steps];
+      lane.scale = [...pl.scale];
     });
 
     if (typeof restartLoop === 'function') restartLoop();
