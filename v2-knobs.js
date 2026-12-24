@@ -79,7 +79,11 @@
     window.addEventListener('pointercancel',finish,true);
     knob.addEventListener('pointerup',finish);
     knob.addEventListener('pointercancel',finish);
-    knob.addEventListener('lostpointercapture',finish);
+    // Some browsers release capture during an active drag (buttons=1).
+    // Window fallback still receives that pointer; end only on release/cancel.
+    knob.addEventListener('lostpointercapture',event=>{
+      if(event.buttons===0)finish(event);
+    });
     window.addEventListener('blur',()=>{if(drag){drag=null;knob.classList.remove('is-adjusting');sync();}});
     // Cancel label click after pointer manipulation; keyboard still uses native slider.
     knob.addEventListener('click',event=>event.preventDefault());

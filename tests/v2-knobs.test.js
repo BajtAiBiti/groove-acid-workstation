@@ -59,3 +59,13 @@ test('trusted drag survives capture failure and crosses face; no duplicate input
  assert.equal(x.counts.change,1);assert.equal(x.knob.classes.has('is-adjusting'),false);
  move({...evt,clientY:0});assert.equal(x.counts.input,1);
 });
+
+test('capture loss with button held preserves a real drag until window release',()=>{
+ const x=setup();x.knob.emit('pointerdown');
+ x.knob.emit('lostpointercapture',{buttons:1});
+ const move=x.events.find(e=>e[0]==='pointermove')[1],up=x.events.find(e=>e[0]==='pointerup')[1];
+ move({isTrusted:true,pointerId:1,clientX:0,clientY:40,buttons:1});
+ assert.equal(Number(x.input.value),3.8);assert.equal(x.counts.input,1);
+ up({isTrusted:true,pointerId:1,buttons:0});
+ assert.equal(x.counts.change,1);assert.equal(x.knob.classes.has('is-adjusting'),false);
+});
