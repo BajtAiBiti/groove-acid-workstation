@@ -1,0 +1,166 @@
+// Dependency-free local Chrome smoke test. Never plays audio or contacts providers.
+import assert from 'node:assert/strict';
+import {spawn} from 'node:child_process';
+import {createServer} from 'node:http';
+import fs from 'node:fs/promises';
+import path from 'node:path';
+import {fileURLToPath} from 'node:url';
+import os from 'node:os';
+const root=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'..');
+const MIME={'.html':'text/html; charset=utf-8','.js':'application/javascript; charset=utf-8',
+ '.css':'text/css; charset=utf-8','.svg':'image/svg+xml','.png':'image/png','.webmanifest':'application/manifest+json'};
+const http=createServer(async(req,res)=>{
+ try{
+  const url=new URL(req.url,'http://127.0.0.1');
+  const rel=decodeURIComponent(url.pathname).replace(/^\//,'')||'index.html';
+  // Serve only the explicit static application file types, never hidden files or directories.
+  if(!/^[a-zA-Z0-9][a-zA-Z0-9_.-]*$/.test(rel)||rel.includes('..')||
+     !Object.hasOwn(MIME,path.extname(rel))||req.method!=='GET'){
+   res.writeHead(404);res.end();return;
+  }
+  const bytes=await fs.readFile(path.join(root,rel));
+  res.writeHead(200,{'content-type':MIME[path.extname(rel)],'cache-control':'no-store'});
+  res.end(bytes);
+ }catch{res.writeHead(404);res.end();}
+});
+const listen=server=>new Promise((resolve,reject)=>server.once('error',reject).listen(0,'127.0.0.1',()=>resolve(server.address().port)));
+const port=await listen(http);
+const origin='http://127.0.0.1:'+port;
+const temp=await fs.mkdtemp(path.join(os.tmpdir(),'ga-browser-'));
+const chrome=process.env.CHROME_BIN||'google-chrome';
+let proc,session,socket;
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+let errors=[];
+try {
+ // Use a pipe-free ephemeral devtools port; Chromium writes DevToolsActivePort.
+ proc=spawn(chrome,['--headless=new','--no-sandbox','--disable-dev-shm-usage',
+ '--disable-background-networking','--disable-component-update','--disable-sync','--no-first-run',
+ '--no-default-browser-check','--disable-extensions','--mute-audio','--remote-debugging-port=0',
+ '--remote-debugging-address=127.0.0.1','--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE localhost',
+ '--user-data-dir='+temp,'about:blank'],{stdio:['ignore','ignore','pipe']});
+ proc.stderr.on('data',bytes=>{if(errors.length<8)errors.push(bytes.toString().slice(0,300));});
+ let spawnError=null;proc.on('error',e=>{spawnError=e;});
+ let active;
+ for(let i=0;i<80;i++){
+  if(spawnError||proc.exitCode!==null)throw new Error('Chrome failed to start: '+(spawnError?.message||proc.exitCode));
+  try{active=(await fs.readFile(path.join(temp,'DevToolsActivePort'),'utf8')).trim().split('\n');if(active.length>=2)break;}catch{}
+  await sleep(100);
+ }
+ assert(active&&/^\d+$/.test(active[0]),'Chrome DevTools port absent');
+ const targetList=await (await fetch('http://127.0.0.1:'+active[0]+'/json/list')).json();
+ const target=targetList.find(t=>t.type==='page');
+ assert(target?.webSocketDebuggerUrl,'No browser page target');
+ socket=new WebSocket(target.webSocketDebuggerUrl);
+ await new Promise((resolve,reject)=>{socket.addEventListener('open',resolve,{once:true});socket.addEventListener('error',reject,{once:true});});
+ let next=0,pending=new Map(),exceptions=[],blocked=[];
+ function send(method,params={}){
+  return new Promise((resolve,reject)=>{
+   const id=++next;const timer=setTimeout(()=>{pending.delete(id);reject(Error('CDP timeout: '+method));},8000);
+   pending.set(id,{resolve,reject,timer});socket.send(JSON.stringify({id,method,params}));
+  });
+ }
+ socket.addEventListener('message',async event=>{
+  const msg=JSON.parse(event.data);
+  if(msg.id&&pending.has(msg.id)){
+   const p=pending.get(msg.id);pending.delete(msg.id);clearTimeout(p.timer);
+   if(msg.error)p.reject(Error(msg.error.message||'CDP error'));else p.resolve(msg.result);
+  }
+  if(msg.method==='Runtime.exceptionThrown')exceptions.push(msg.params.exceptionDetails.text+' '+(msg.params.exceptionDetails.exception?.description||''));
+  if(msg.method==='Fetch.requestPaused'){
+   const req=msg.params.request;
+   try{
+    if(new URL(req.url).origin===origin)await send('Fetch.continueRequest',{requestId:msg.params.requestId});
+    else{blocked.push(new URL(req.url).origin);await send('Fetch.failRequest',{requestId:msg.params.requestId,errorReason:'BlockedByClient'});}
+   }catch{}
+  }
+ });
+ async function evalJs(expression){
+  const r=await send('Runtime.evaluate',{expression,returnByValue:true,awaitPromise:true});
+  if(r.exceptionDetails)throw Error('Page script error: '+r.exceptionDetails.text+' '+(r.exceptionDetails.exception?.description||''));
+  return r.result.value;
+ }
+ async function waitFor(expression,why,ms=12000){
+  const start=Date.now();while(Date.now()-start<ms){if(await evalJs(expression))return;await sleep(100);}
+  throw Error('Timed out: '+why);
+ }
+ async function click(selector){
+  await waitFor(`!!document.querySelector(${JSON.stringify(selector)})`,'missing '+selector);
+  const point=await evalJs(`(()=>{const e=document.querySelector(${JSON.stringify(selector)});if(!e||e.disabled||!e.getClientRects().length)return null;e.scrollIntoView({block:'center',inline:'center'});const r=e.getBoundingClientRect();return {x:r.x+r.width/2,y:r.y+r.height/2};})()`);
+  assert(point,'not visible/enabled: '+selector);
+  await send('Input.dispatchMouseEvent',{type:'mouseMoved',x:point.x,y:point.y});
+  await send('Input.dispatchMouseEvent',{type:'mousePressed',x:point.x,y:point.y,button:'left',clickCount:1});
+  await send('Input.dispatchMouseEvent',{type:'mouseReleased',x:point.x,y:point.y,button:'left',clickCount:1});
+ }
+ async function dims(width,height,mobile){
+  await send('Emulation.setDeviceMetricsOverride',{width,height,deviceScaleFactor:1,mobile});
+ }
+ await send('Page.enable');await send('Runtime.enable');await send('Network.enable');
+ await send('Fetch.enable',{patterns:[{urlPattern:'http://*',requestStage:'Request'},{urlPattern:'https://*',requestStage:'Request'}]});
+ await send('Page.addScriptToEvaluateOnNewDocument',{source:`
+ window.__gaAudioAttempts=0;
+ const noAudio=function(){window.__gaAudioAttempts++;throw new Error('Audio prohibited in QA');};
+ window.AudioContext=window.webkitAudioContext=noAudio;
+ window.OfflineAudioContext=window.webkitOfflineAudioContext=noAudio;
+ window.Audio=noAudio;
+ HTMLMediaElement.prototype.play=noAudio;
+ `});
+ await dims(1440,900,false);
+ await send('Page.navigate',{url:origin+'/index.html'});
+ await waitFor("document.readyState==='complete' && document.querySelectorAll('#drumLanes .step').length>0 && !!document.querySelector('#mobile-live-open') && !!document.querySelector('#learn-mode .ga-learn-panel')",'all modules ready');
+ assert.equal(await evalJs("document.querySelector('#drum-euclid-panel')?.parentElement?.id"),'tab-drums');
+ assert.equal(await evalJs("document.querySelectorAll('#fx-rack > [id]').length"),4);
+ assert.equal(await evalJs("document.documentElement.scrollWidth<=innerWidth+2"),true,'desktop overflow');
+ await click('.tabs button[data-tab="acid"]');
+ assert.equal(await evalJs("!document.getElementById('tab-acid').classList.contains('hidden')"),true);
+ assert.equal(await evalJs("document.querySelectorAll('#bassGrid .bass-col').length"),16);
+ await click('.tabs button[data-tab="drums"]');
+ // Learn panel exists; explicit navigation into an existing tab, no transport actions.
+ assert.equal(await evalJs("document.querySelector('#learn-mode select')!==null"),true);
+ await click('#learn-mode .ga-learn-lesson > button');
+ assert.equal(await evalJs("document.getElementById('bpm').classList.contains('ga-learn-target')"),true);
+ await click('#learn-mode .ga-learn-quiz button:first-of-type');
+ await click('#learn-mode .ga-learn-quiz button:last-of-type');
+ assert.equal(await evalJs("JSON.parse(localStorage.getItem('ga.learn.v1')).completed.includes('orientation')"),true);
+ await click('#mobile-live-open');
+ assert.equal(await evalJs("document.querySelector('#mobile-live-console').open"),true);
+ assert.equal(await evalJs("document.querySelectorAll('#mobile-live-console .ml-scene').length"),8);
+ const originalVolume=await evalJs("document.getElementById('vol').value");
+ await click('#mobile-live-console input[aria-label="Master volume"]');
+ assert.notEqual(await evalJs("document.getElementById('vol').value"),originalVolume,'Live volume proxy did not update Studio');
+ await click('#mobile-live-console .ml-back');
+ assert.equal(await evalJs("document.querySelector('#mobile-live-console').open"),false);
+ assert.equal(await evalJs('window.__gaAudioAttempts'),0);
+ console.log('PASS desktop controls, tab navigation, rack placement, Learn host, Live dialog; no audio');
+ await dims(390,844,true);
+ await click('#mobile-live-open');
+ assert.equal(await evalJs("document.querySelector('#mobile-live-console').open"),true);
+ const box=await evalJs("(()=>{const r=document.querySelector('#mobile-live-console').getBoundingClientRect();return {width:r.width,height:r.height,w:innerWidth,h:innerHeight}})()");
+ assert(box.width<=box.w+2,'mobile dialog horizontal overflow');
+ await click('#mobile-live-console .ml-back');
+ const widths=await evalJs("({page:document.documentElement.scrollWidth,viewport:innerWidth,grid:document.querySelector('#drumLanes').scrollWidth,gridWidth:document.querySelector('#drumLanes').clientWidth})");
+ assert(widths.page<=widths.viewport+2,'mobile page overflow: '+JSON.stringify(widths));
+ assert(widths.grid>widths.gridWidth,'mobile step grid does not provide room for scrolling');
+ assert.equal(await evalJs('window.__gaAudioAttempts'),0);
+ console.log('PASS phone-sized Live dialog and scrollable drum grid');
+ // Verify actual service-worker lifecycle and offline reload on localhost.
+ await waitFor("navigator.serviceWorker.getRegistration().then(r=>Boolean(r&&r.active))",'offline install',20000);
+ await send('Page.reload',{ignoreCache:false});
+ await waitFor("Boolean(navigator.serviceWorker.controller)&&document.readyState==='complete'&&!!document.querySelector('#learn-mode .ga-learn-panel')",'service worker controls reload',20000);
+ // Allow local SW cache handling: Fetch interception can otherwise stall service-worker requests.
+ await send('Fetch.disable');
+ await send('Network.emulateNetworkConditions',{offline:true,latency:0,downloadThroughput:0,uploadThroughput:0});
+ await send('Page.reload',{ignoreCache:false});
+ await waitFor("document.readyState==='complete'&&!!document.querySelector('#mobile-live-open')&&!!document.querySelector('#learn-mode .ga-learn-panel')",'offline reload from cache',15000);
+ assert.equal(await evalJs("navigator.onLine===false"),true);
+ assert.equal(await evalJs('window.__gaAudioAttempts'),0);
+ console.log('PASS real offline application-shell reload; zero audio attempts');
+ if(exceptions.length)throw Error('Browser errors: '+exceptions.slice(0,4).join(' | '));
+ if(blocked.length)throw Error('Unexpected nonlocal request blocked: '+blocked.slice(0,4).join(' '));
+ console.log('All browser smoke checks passed.');
+}finally{
+ try{socket?.close();}catch{}
+ if(proc&&!proc.killed)proc.kill('SIGTERM');
+ await new Promise(resolve=>http.close(resolve));
+ await sleep(200);
+ try{await fs.rm(temp,{recursive:true,force:true});}catch{}
+}
