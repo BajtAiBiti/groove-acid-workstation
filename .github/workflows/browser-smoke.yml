@@ -1,0 +1,38 @@
+name: Silent browser smoke
+on:
+  pull_request:
+    branches: [main]
+    types: [opened, synchronize, reopened]
+    paths:
+      - 'index.html'
+      - '*.js'
+      - '*.css'
+      - '*.webmanifest'
+      - '*.png'
+      - '*.svg'
+      - 'tests/browser-smoke.mjs'
+      - '.github/workflows/browser-smoke.yml'
+
+permissions:
+  contents: read
+concurrency:
+  group: silent-browser-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+jobs:
+  browser:
+    if: github.repository == 'BajtAiBiti/groove-acid-workstation' && github.event.pull_request.head.repo.full_name == github.repository && github.actor == 'BajtAiBiti'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+          fetch-depth: 1
+      - name: Confirm preinstalled browser and Node
+        run: |
+          google-chrome --version
+          node --version
+          node -e "if(typeof WebSocket!=='function') process.exit(1)"
+      - name: Test silent desktop/mobile UI and offline shell
+        run: node tests/browser-smoke.mjs
