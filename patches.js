@@ -64,14 +64,15 @@
         Number(value) >= Number(input.min) && Number(value) <= Number(input.max);
     }) && ['square', 'sawtooth'].includes(p.waveType) &&
       Array.isArray(p.laneState) && p.laneState.length === laneState.length &&
-      p.laneState.every(l => l && sequence(l.steps, 16)) &&
+      p.laneState.every(l => l && sequence(l.steps, 16, 1)) &&
       sequence(p.bassSteps, 16) && sequence(p.bassAcc, 16, 1) && sequence(p.bassSld, 16, 1) &&
       Array.isArray(p.polyLanes) && p.polyLanes.length === POLY_LANES.length &&
       p.polyLanes.every((l, i) => l && Object.keys(l).every(key => laneFields.has(key)) &&
         l.name === POLY_LANES[i].name && l.color === POLY_LANES[i].color &&
         typeof l.mute === 'boolean' && typeof l.solo === 'boolean' &&
-        l.len > 0 && sequence(l.steps, l.len) &&
-        Array.isArray(l.scale) && l.scale.length > 0 && l.scale.every(Number.isFinite) &&
+        [3, 5, 7, 9, 11, 13, 15].includes(l.len) && sequence(l.steps, l.len, 1) &&
+        Array.isArray(l.scale) && l.scale.length > 0 && l.scale.every(note =>
+          Number.isInteger(note) && note >= 0 && note <= 127) &&
         ['pluck', 'fm', 'chord', 'acidhigh', 'perc'].includes(l.sound));
   }
 

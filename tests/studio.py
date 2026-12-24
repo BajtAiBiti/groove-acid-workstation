@@ -55,12 +55,38 @@ with sync_playwright() as pw:
         if (messages.length !== 1 || localStorage[key] !== original) return false;
         messages.length = 0;
         bassAcc[0] = patch.bassAcc[0];
+        for (const len of [3, 5, 7, 9, 11, 13, 15]) {
+            const lane = patch.polyLanes[0];
+            lane.len = len;
+            lane.steps = Array.from({length: len}, (_, i) => i % 2);
+            lane.scale = [0, 127];
+            localStorage[key] = JSON.stringify(data);
+            $('userPatchSelect').onchange();
+            if (messages.length || POLY_LANES[0].len !== len ||
+                POLY_LANES[0].scale.join() !== '0,127' ||
+                POLY_LANES[0].steps.join() !== lane.steps.join()) return false;
+        }
+        Object.assign(patch, JSON.parse(original)[prompt()]);
         const snapshot = () => JSON.stringify([laneState, bassSteps, bassAcc, bassSld, POLY_LANES,
             $('bpm').value, $('bpmVal').textContent, last303Freq]);
         $('bpm').value = 120;
         last303Freq = 123;
         const before = snapshot();
-        for (const change of [() => patch.polyLanes[0].name = 'Unexpected label',
+        const invalidLengths = [0, 1, 2, 4, 6, 8, 10, 12, 14, 16, 17, 100000];
+        const invalidSteps = [-1, 2, 0.5, '1', true];
+        const boundaries = [
+            ...invalidLengths.map(len => () => {
+                patch.polyLanes[0].len = len;
+                patch.polyLanes[0].steps = Array(len).fill(0);
+            }),
+            ...[-1, 128, 60.5, '60', null].map(note => () => patch.polyLanes[1].scale[0] = note),
+            ...invalidSteps.map(v => () => patch.polyLanes[2].steps[0] = v),
+            ...invalidSteps.map(v => () => patch.laneState[0].steps[0] = v),
+            () => patch.polyLanes[0].len = '9',
+            () => patch.polyLanes[0].steps.pop(),
+        ];
+        for (const change of [...boundaries,
+                              () => patch.polyLanes[0].name = 'Unexpected label',
                               () => patch.polyLanes[1].color = 'unexpected-class',
                               () => patch.polyLanes[2].extra = 'unexpected',
                               () => patch.polyLanes[0].mute = 'false',
