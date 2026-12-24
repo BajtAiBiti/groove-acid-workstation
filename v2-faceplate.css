@@ -1,0 +1,418 @@
+/* Groove & Acid V2 / faceplate treatment.
+   Load after workstation.css, mobile-live.css and learn-mode.css.
+   Cosmetics only: all controls remain native and all state remains in existing JS.
+   No assets, remote fonts, animation loops or layout replacement. */
+:root {
+  --ga2-ink: #d7d6c6;
+  --ga2-sub: #a7afa5;
+  --ga2-steel: #363c3e;
+  --ga2-case: #191d1e;
+  --ga2-edge: #070a0a;
+  --ga2-signal: #ceff9b;
+  --ga2-orange: #ff9a54;
+  --ga2-aqua: #8bded7;
+  --ga2-violet: #c3a9ed;
+  --ga2-type: ui-monospace, SFMono-Regular, Consolas, "Liberation Mono", monospace;
+  --ga2-grain: repeating-linear-gradient(117deg,#ffffff06 0 1px,transparent 1px 5px),
+    repeating-linear-gradient(18deg,#00000010 0 1px,transparent 1px 3px);
+  --ga2-metal: linear-gradient(147deg,#353b3b 0%,#2b3030 36%,#222626 75%,#1b2020 100%);
+  --ga2-bezel: inset 0 1px 0 #ffffff32,inset 1px 0 0 #ffffff10,
+    inset -1px -2px 0 #0009,0 2px 0 #060808,0 8px 18px #00000055;
+  --ga2-key: linear-gradient(165deg,#515754 0%,#343b37 10%,#282d2a 76%,#1c201d 100%);
+  --ga2-key-depth: inset 0 1px 0 #ffffff45,inset 1px 0 0 #ffffff12,
+    inset 0 -3px 0 #0007,0 3px 0 #0b0c0a,0 5px 5px #0007;
+  --ga2-display: repeating-linear-gradient(0deg,#0000 0 2px,#00000018 2px 3px),
+    linear-gradient(145deg,#172e24,#081511 64%,#143126);
+  --ga2-screw: radial-gradient(circle at 38% 30%,#e0e0cb 0 8%,#858b80 18% 38%,#171d1b 45% 51%,transparent 53%);
+}
+body {
+  background:
+    radial-gradient(ellipse at 50% -18%,#46504b 0%,#202625 37%,transparent 66%),
+    repeating-linear-gradient(90deg,#ffffff03 0 1px,transparent 1px 6px),
+    #111515;
+}
+.app { gap: 14px; }
+.topbar, .panel, .app > #patternDock, .app > #songArrangerDock,
+.app > #djFxStrip, .app > #webMidiBar, .app > #masteringBar,
+.app > #macroMorphBar, .app > #lofiTapeBar, .app > #spectrumWrap,
+.app > div:has(> .row #busDrumVol), #fx-rack {
+  border: 1px solid #656c65 !important;
+  border-bottom-color: #111615 !important;
+  border-right-color: #353d37 !important;
+  background: var(--ga2-grain),var(--ga2-metal) !important;
+  box-shadow: var(--ga2-bezel);
+  border-radius: 7px !important;
+}
+/* Screw details are layer backgrounds, not interactive lookalikes or overlays. */
+.topbar, #fx-rack {
+  background: var(--ga2-screw) 4px 4px/15px 15px no-repeat,
+    var(--ga2-screw) calc(100% - 4px) 4px/15px 15px no-repeat,
+    var(--ga2-screw) 4px calc(100% - 4px)/15px 15px no-repeat,
+    var(--ga2-screw) calc(100% - 4px) calc(100% - 4px)/15px 15px no-repeat,
+    var(--ga2-grain),var(--ga2-metal) !important;
+}
+.topbar { padding: clamp(14px,2vw,22px); }
+.machine-brand {
+  padding: 4px 7px 17px;
+  border-bottom: 1px solid #151918;
+  box-shadow: 0 1px 0 #ffffff16;
+}
+.machine-mark {
+  background: linear-gradient(135deg,#d9d8c6,#adae9c 74%,#c9cab6);
+  color: #242d27;
+  border-color: #f0efe2;
+  box-shadow: inset 0 0 0 3px #8f94845c,inset 0 1px 4px #fff9,
+    0 1px 0 #858c7b,0 3px 0 #0e1410,0 6px 12px #0008;
+}
+.machine-brand h1 {
+  font-weight: 850;
+  color: #edebdc;
+  text-shadow: 0 -1px 1px #000,0 1px 0 #a2a58e5e;
+  letter-spacing: -.055em;
+}
+.machine-brand h1 span { color: #e7a067; }
+.machine-kicker,.machine-brand p,.machine-plate-line,.module-number,.module-meta,.machine-jumps>span {
+  color: var(--ga2-ink);
+  text-shadow: 0 -1px 0 #121614,0 1px 0 #ffffff15;
+  letter-spacing: .12em;
+}
+.machine-plate {
+  background: var(--ga2-display);
+  border: 1px solid #080f0b;
+  box-shadow: inset 0 3px 8px #000b,inset 0 -1px 0 #4d6755,0 1px 0 #728075;
+}
+.machine-plate-number {
+  color: var(--ga2-signal);
+  text-shadow: 0 0 2px #c8ff90,0 0 10px #9dff6657;
+  font-variant-numeric: tabular-nums;
+}
+.machine-plate-line { color: #b6cbac; }
+.transport {
+  background: linear-gradient(175deg,#111715,#202622);
+  border: 1px solid #090f0c;
+  box-shadow: inset 0 2px 7px #000a,inset 0 -1px 0 #647065,0 1px 0 #606d62;
+  padding: 12px;
+}
+.transport .control {
+  background: var(--ga2-grain),linear-gradient(#2c332d,#222923);
+  border-color: #515d52 #131a15 #101713;
+  box-shadow: inset 0 1px 0 #ffffff19,0 2px 0 #080e0a;
+}
+.control {
+  color: var(--ga2-ink);
+  text-shadow: 0 -1px 0 #111;
+  font-family: var(--ga2-type);
+}
+.app button,.app select,#fx-rack button,#fx-rack select,#learn-mode button,#learn-mode select {
+  border-radius: 4px;
+  box-shadow: var(--ga2-key-depth);
+  transition: box-shadow .08s ease-out,border-color .1s ease-out;
+}
+/* Background only on non-stateful controls. Inline state colours in dynamic modules
+   (scene slots, stutter, transport extras etc.) are not overridden. */
+.transport > button:not(.primary),.transport select,
+.panel select,#learn-mode select {
+  background: var(--ga2-key);
+  color: #f1f0e2;
+  border-color: #777e72 #373d35 #131a15;
+}
+.app button:not(:disabled):active,#fx-rack button:not(:disabled):active,#learn-mode button:not(:disabled):active {
+  box-shadow: inset 0 2px 4px #000a,inset 0 0 1px #ffffff38,0 1px 0 #080c09;
+}
+#playBtn {
+  background: linear-gradient(160deg,#ffc08b,#ef9857 30%,#cb6b30 100%);
+  border: 1px solid #ffd1a0;
+  color: #24130a; font-weight: 900;
+  box-shadow: inset 0 2px 1px #fff5,inset 0 -4px 0 #7b351d,0 3px 0 #1b0c07,0 6px 8px #0007;
+}
+#mobile-live-open { border-color: #839c6e; color: var(--ga2-signal); }
+#bpmVal,#swingVal,#djFilterVal,#busDrumVal,#busBassVal,#busPolyVal,#scopeCanvas {
+  background: var(--ga2-display) !important;
+  color: var(--ga2-signal);
+  border: 1px solid #07130d;
+  border-radius: 3px;
+  box-shadow: inset 0 2px 6px #000b,0 1px 0 #596b5f;
+  font-family: var(--ga2-type);
+  font-variant-numeric: tabular-nums;
+}
+#bpmVal,#swingVal,#djFilterVal { text-shadow: 0 0 7px #b4ff8755; }
+#djFilterVal,#busDrumVal,#busBassVal,#busPolyVal { padding: 3px 5px; }
+#scopeCanvas { max-width: 100%; }
+.tabs {
+  gap: 7px; padding: 3px 3px 6px;
+  background: #131b17; border: 1px solid #101713; border-radius: 5px;
+  box-shadow: inset 0 1px 5px #0009;
+}
+.tabs button {
+  background: linear-gradient(155deg,#505a51,#353e37 70%,#27302a);
+  border-color: #737d70 #354239 #182019;
+  color: #ebeade;
+  box-shadow: var(--ga2-key-depth);
+}
+.tabs button.active {
+  background: linear-gradient(152deg,#e1e6d3,#b2c4a4 80%,#809673);
+  color: #172519; border-color: #f7fae6 #a3b898 #4e7149;
+  box-shadow: inset 0 1px 0 #fff8,inset 0 -3px 0 #73985f,0 2px 0 #122313;
+}
+.tabs button.active small { color: #28462d; }
+.machine-jumps a,.rack-heading a {
+  background: linear-gradient(#343f36,#1a251e);
+  border-color: #626f63 #26352b #18251c;
+  color: #c7e4c8; box-shadow: 0 2px 0 #0b130e;
+}
+.module-title,.rack-heading {
+  border-bottom: 1px solid #161d19;
+  box-shadow: 0 1px 0 #ffffff13;
+}
+.module-title h2,.rack-heading h2 {
+  color: #e9e9d8;
+  text-shadow: 0 -1px 0 #060a08,0 1px 0 #999e8d55;
+}
+.module-number { color: #ffbc80; }
+#tab-acid .module-number { color: var(--ga2-aqua); }
+#tab-poly .module-number { color: var(--ga2-violet); }
+#drumLanes .lane,.poly-lane {
+  background: var(--ga2-grain),linear-gradient(145deg,#2c3530,#202823);
+  border-color: #5b6860 #303b33 #0e150f;
+  box-shadow: inset 0 1px 0 #ffffff14,0 2px 0 #111912;
+}
+.lane-head > span:first-child { color: #eae8d8; text-shadow: 0 -1px 0 #090f0b; }
+#drumLanes .step,#bassGrid .step,#polyLanes .step {
+  position: relative; border-radius: 4px;
+  background: var(--ga2-grain),linear-gradient(167deg,#4c5651,#303934 22%,#252d28 84%,#1b211e);
+  border: 1px solid #6e7c70;
+  border-bottom-color: #111a14; border-right-color: #343e36;
+  color: #d5dccc;
+  box-shadow: inset 0 1px 0 #ffffff40,inset 0 -3px 0 #0007,0 3px 0 #101712,0 5px 6px #0005;
+  font-family: var(--ga2-type); font-variant-numeric: tabular-nums;
+}
+#drumLanes .step::after,#bassGrid .step::after,#polyLanes .step::after {
+  width: 5px; height: 5px; top: 5px; right: 5px;
+  border: 1px solid #778577; background: #151f18;
+  box-shadow: inset 0 1px 2px #000; pointer-events: none;
+}
+#drumLanes .step.on,#bassGrid .step.on,#polyLanes .step.on {
+  color: #2a1b10;
+  background: linear-gradient(160deg,#ffd8b6,#f3aa70 27%,#dc8148 100%);
+  border-color: #ffe0c5 #c37645 #8f4c27;
+  box-shadow: inset 0 1px 1px #fff9,inset 0 -3px 0 #b76a3d,0 3px 0 #5f3019,0 5px 7px #0005;
+}
+#bassGrid .step.on.alt,#polyLanes .step.on.alt {
+  color: #12362f; background: linear-gradient(155deg,#d4fff0,#9cddcc 40%,#5cae9e);
+  border-color: #b6f6e5 #73b5a5 #397a6e;
+  box-shadow: inset 0 1px 0 #fff9,inset 0 -3px 0 #4a9b88,0 3px 0 #28574b,0 5px 7px #0005;
+}
+#polyLanes .step.on.purp {
+  color: #2e2043; background: linear-gradient(155deg,#ead8ff,#c6adef 40%,#9276cf);
+  border-color: #f2dcff #b197dc #6752a2;
+  box-shadow: inset 0 1px 0 #fff9,inset 0 -3px 0 #7e64b0,0 3px 0 #463360,0 5px 7px #0005;
+}
+#polyLanes .step.on.grn {
+  color: #223b18; background: linear-gradient(155deg,#f1ffc4,#c5e890 40%,#8fbd60);
+  border-color: #f1ffbd #accb7d #568239;
+  box-shadow: inset 0 1px 0 #fff9,inset 0 -3px 0 #75a94b,0 3px 0 #385629,0 5px 7px #0005;
+}
+#drumLanes .step.on::after,#bassGrid .step.on::after,#polyLanes .step.on::after {
+  background: #fff3cc; border-color: #fff5dc; box-shadow: 0 0 4px #ffffb9,0 0 8px #ffd289b0;
+}
+#bassGrid .step.on.alt::after,#polyLanes .step.on.alt::after {
+  background: #e0ffef; border-color: #e5fff7; box-shadow: 0 0 7px #99ffee;
+}
+#polyLanes .step.on.purp::after { background: #f9eaff; border-color: #fff0ff; box-shadow: 0 0 7px #dfaeff; }
+#polyLanes .step.on.grn::after { background: #eaffb8; border-color: #efffca; box-shadow: 0 0 7px #c5ff87; }
+#drumLanes .step.playhead,#bassGrid .step.playhead,#polyLanes .step.playhead {
+  outline: 2px solid #fffbd9; outline-offset: 2px; z-index: 2;
+  box-shadow: 0 0 7px #fff2ac,inset 0 0 0 1px #fffad1,0 3px 0 #141714;
+}
+#drumLanes .step:nth-child(4n+1),#bassGrid .bass-col:nth-child(4n+1) .step {
+  border-left: 3px solid #aeb8a5;
+}
+#drumLanes .step:nth-child(4n+1).on { border-left-color: #fff1b0; }
+#drumLanes .vel { opacity: .43; }
+.flag-btn,.ms button { font-family: var(--ga2-type); }
+.flag-btn.acc.on { box-shadow: inset 0 1px 0 #fff6,0 2px 0 #59431c; }
+.flag-btn.sld.on { box-shadow: inset 0 1px 0 #fff6,0 2px 0 #3c275b; }
+.meter-bar {
+  background: repeating-linear-gradient(90deg,#17221a 0 7px,#0b130e 7px 9px);
+  border-color: #080f0b; box-shadow: inset 0 2px 4px #000a,0 1px 0 #617062;
+}
+.meter-fill { box-shadow: 0 0 5px #b2f3936b; }
+#patGrid > button { border-radius: 5px !important; box-shadow: var(--ga2-key-depth); }
+#patGrid > button:active { box-shadow: inset 0 3px 5px #0009,0 1px 0 #111; }
+/* Native sliders retain range semantics, keyboard handling and real hit targets.
+   No fake, inert knobs: browser-native input remains the actual controller. */
+.app .control input[type="range"],#fx-rack input[type="range"],#mobile-live-console input[type="range"] {
+  accent-color: #c5dba7;
+  min-height: 28px;
+  cursor: pointer;
+}
+.app .control input[type="range"]::-webkit-slider-runnable-track,
+#fx-rack input[type="range"]::-webkit-slider-runnable-track {
+  height: 8px; border-radius: 5px; background: linear-gradient(#101713,#344037);
+  border: 1px solid #101611; box-shadow: inset 0 1px 2px #0009;
+}
+.app .control input[type="range"]::-webkit-slider-thumb,
+#fx-rack input[type="range"]::-webkit-slider-thumb {
+  appearance: none; -webkit-appearance: none; width: 17px; height: 18px; margin-top: -6px;
+  border: 1px solid #dadcc7; border-radius: 3px;
+  background: linear-gradient(90deg,#909a8d,#cfd1be 40%,#727e70 47%,#d1d5c3 55%,#899482);
+  box-shadow: inset 0 1px 1px #fff8,0 2px 3px #0009;
+}
+/* WebKit needs appearance reset only on the Studio and FX ranges with custom track.
+   Firefox keeps its own native track/handle rather than changing semantics. */
+.app .control input[type="range"],#fx-rack input[type="range"] {
+  -webkit-appearance: none; background: transparent;
+}
+.app .control input[type="range"]::-moz-range-track,#fx-rack input[type="range"]::-moz-range-track {
+  height: 6px; border-radius: 5px; background: linear-gradient(#101713,#344037);
+  border: 1px solid #101611;
+}
+.app .control input[type="range"]::-moz-range-thumb,#fx-rack input[type="range"]::-moz-range-thumb {
+  width: 16px; height: 18px; border: 1px solid #dadcc7; border-radius: 3px;
+  background: linear-gradient(90deg,#909a8d,#cfd1be 40%,#727e70 47%,#d1d5c3 55%,#899482);
+  box-shadow: 0 2px 3px #0009;
+}
+.ga-learn-panel {
+  background: var(--ga2-grain),var(--ga2-metal);
+  border-color: #5f6b60;
+  box-shadow: var(--ga2-bezel);
+}
+.ga-learn-lesson { background: linear-gradient(155deg,#29332c,#1c261f); }
+#mobile-live-console { background: var(--ga2-grain),#151c18; }
+#mobile-live-console .ml-block {
+  background: var(--ga2-grain),var(--ga2-metal);
+  border-color: #667366 #343f37 #101813;
+  box-shadow: var(--ga2-bezel);
+}
+#mobile-live-console .ml-scene,#mobile-live-console .ml-play { box-shadow: var(--ga2-key-depth); }
+/* Do not trade accessibility for realism: strong focus ring, stable hit areas,
+   no motion dependence, no hiding of the existing controls. */
+.app button:focus-visible,.app select:focus-visible,.app input:focus-visible,
+#fx-rack button:focus-visible,#fx-rack input:focus-visible,#fx-rack select:focus-visible,
+#learn-mode button:focus-visible,#mobile-live-console button:focus-visible {
+  outline: 3px solid #d5ffb2; outline-offset: 3px;
+}
+#drumLanes .step:active,#bassGrid .step:active,#polyLanes .step:active {
+  box-shadow: inset 0 2px 6px #0008,inset 0 0 0 1px #ffffff38,0 1px 0 #111;
+}
+#drumLanes .step:focus-visible,#bassGrid .step:focus-visible,#polyLanes .step:focus-visible {
+  outline: 3px solid #fff5b4; outline-offset: 3px;
+}
+@media (max-width: 760px) {
+  .topbar,#fx-rack { padding: 14px; }
+  .transport { padding: 8px; }
+  .transport > button,.transport select,.tabs button,.machine-jumps a { min-height: 44px; }
+  .app .control input[type="range"],#fx-rack input[type="range"] { min-height: 44px; }
+  #drumLanes .lane { box-shadow: inset 0 1px 0 #ffffff14,0 2px 0 #111912; }
+  #bassGrid,#drumLanes,.poly-lane .steps { padding-bottom: 12px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .app button,.app select,#fx-rack button,#learn-mode button { transition: none; }
+}
+@media (forced-colors: active) {
+  .app .control input[type="range"],#fx-rack input[type="range"] { appearance: auto; -webkit-appearance: auto; }
+  .app button:focus-visible,.app input:focus-visible,#fx-rack button:focus-visible { outline: 3px solid Highlight; }
+  #drumLanes .step.on,#bassGrid .step.on,#polyLanes .step.on { border: 3px solid Highlight; }
+  #drumLanes .step.playhead,#bassGrid .step.playhead,#polyLanes .step.playhead { outline: 2px dashed Highlight; }
+}
+
+/* V2 mode deck: real links and the existing Live launcher, not fake controls. */
+.v2-mode-bar {display:flex;align-items:center;gap:7px;flex-wrap:wrap;padding:6px 0;}
+.v2-mode-bar > span:first-child {font:700 10px/1.2 var(--ga2-type);color:var(--ga2-sub);letter-spacing:.13em;margin-right:4px;}
+.v2-mode-bar a,.v2-mode-bar #mobile-live-open {
+  min-height:44px;min-width:116px;display:inline-flex;align-items:center;justify-content:center;
+  text-decoration:none;text-transform:uppercase;letter-spacing:.07em;
+  font:800 13px/1.1 var(--ga2-type);
+  color:#e8e4d4;background:var(--ga2-key);border:1px solid #747b70;border-bottom-color:#151a16;
+  border-radius:5px;padding:8px 14px;box-shadow:var(--ga2-key-depth);
+}
+.v2-mode-bar #mobile-live-open {color:#b6ec6f;}
+.v2-mode-bar a:hover,.v2-mode-bar #mobile-live-open:hover {border-color:#e6c286;}
+.v2-mode-bar a:focus-visible {outline:3px solid #d5ffb2;outline-offset:3px;}
+.machine-brand h1 small {font:800 .64em/1 var(--ga2-type);color:#ffc071;letter-spacing:-.03em;}
+/* Cream-colored actual pad caps, amber/cyan on-states; empty pads are not a pattern. */
+#drumLanes .step:not(.on),#bassGrid .step:not(.on),#polyLanes .step:not(.on) {
+  color:#24251e;background:linear-gradient(155deg,#f3eee1 0%,#d6cebc 70%,#ada493 100%);
+  border-color:#fff8df #b3a78c #746c5d;
+  box-shadow:inset 0 1px 0 #ffffffc0,inset 0 -3px 0 #9c937d,0 3px 0 #332f28,0 5px 5px #0008;
+}
+#drumLanes .step:not(.on)::after,#bassGrid .step:not(.on)::after,#polyLanes .step:not(.on)::after {
+  border-color:#878678;background:#393d32;box-shadow:inset 0 1px 2px #0007;
+}
+#v2-workspace {
+  max-width:100%; min-width:0; color:var(--ga2-ink);
+  background:var(--ga2-metal); border:1px solid #656c65;border-radius:6px;
+  padding:12px; box-shadow:var(--ga2-bezel);
+}
+.v2-workspace-modes,.v2-workspace-links {display:flex;flex-wrap:wrap;gap:6px;min-width:0;}
+.v2-workspace-group {border:1px solid #535e57;border-radius:4px;margin:6px 0;padding:7px;}
+.v2-workspace-group summary,.v2-workspace-directory summary {cursor:pointer;font:700 11px/1.4 var(--ga2-type);}
+.v2-workspace-link {min-height:36px;font:650 11px/1.2 var(--ga2-type);}
+.v2-workspace-search {max-width:100%;min-height:38px;background:#0d1913;color:#d9f5d1;border:1px solid #62765d;padding:7px;border-radius:4px;}
+.v2-workspace-status {color:#a7afa5;font:600 11px/1.4 var(--ga2-type);}
+@media(max-width:520px){.v2-mode-bar a,.v2-mode-bar #mobile-live-open{min-width:86px;padding:8px;min-height:44px;} .v2-workspace-link{min-height:44px;}}
+
+/* V2 voice settings: engraved labels and accessible native controls. */
+.v2-303-panel {margin:12px 0;padding:12px;min-width:0;background:var(--ga2-metal);border:1px solid #626b61;border-radius:6px;box-shadow:var(--ga2-bezel);}
+.v2-303-panel h3 {margin:0 0 10px;color:#f1d5a5;text-transform:uppercase;letter-spacing:.07em;font:800 13px/1.3 var(--ga2-type);}
+.v2-303-row {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(150px,100%),1fr));gap:10px;align-items:start;}
+.v2-303-control {min-width:0;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px;align-items:center;padding:7px;background:#1a221e;border:1px solid #526052;border-radius:4px;}
+.v2-303-control > span:first-child {grid-column:1/-1;color:#e5dfce;font-size:11px;letter-spacing:.04em;}
+.v2-303-control > input[type=range] {width:100%;min-width:0;grid-column:1/-1;}
+.v2-303-control > output {color:#b4ed93;font:700 11px/1.2 var(--ga2-type);}
+.v2-303-control .v2-rotary {justify-self:start;}
+@media(max-width:520px){.v2-303-control input[type=range]{min-height:44px;}}
+
+#drumVoiceEditor {min-width:0;margin:12px 0;padding:12px;background:var(--ga2-metal);border:1px solid #626b61;border-radius:6px;box-shadow:var(--ga2-bezel);}
+#drumVoiceEditor legend {padding:0 7px;color:#f1d5a5;text-transform:uppercase;letter-spacing:.07em;font:800 13px/1.3 var(--ga2-type);}
+#drumVoiceEditor .row {display:flex;flex-wrap:wrap;gap:8px;align-items:center;}
+#drumVoiceEditor .control {min-width:0;max-width:100%;flex-wrap:wrap;}
+#drumVoiceEditor output {color:#b4ed93;font:700 11px/1.3 var(--ga2-type);}
+@media(max-width:520px){#drumVoiceEditor select,#drumVoiceEditor button,#drumVoiceEditor input[type=range]{min-height:44px;max-width:100%;}}
+
+#grooveMixer {min-width:0;background:var(--ga2-metal);box-shadow:var(--ga2-bezel);padding:12px;border-color:#626b61;}
+#grooveMixer .ga-mixer-channel {background:#232a25;box-shadow:inset 0 1px 0 #ffffff20,0 2px 2px #0007;}
+#grooveMixer .ga-mixer-channel > .row {flex-wrap:wrap;gap:4px;}
+#grooveMixer .ga-mixer-channel .control {min-width:0;max-width:100%;flex-wrap:wrap;}
+#grooveMixer .ga-mixer-channel button {min-width:33px;}
+#grooveMixer .ga-mixer-channel button[aria-pressed=true] {border-color:#ffbf67;background:#805927;color:#fff4d8;}
+@media(max-width:520px){#grooveMixer input[type=range],#grooveMixer button {min-height:44px;}}
+
+/* V2 readable instrument concept — one mode row, one transport, compact navigation. */
+:root {--ga2-ui:system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;--ga2-ink:#f2eee3;--ga2-sub:#cfd6cc;}
+body {background:radial-gradient(ellipse at 50% -20%,#363e3b,#171c1b 65%);}
+.machine-brand {padding:4px 5px 9px;}
+.machine-brand h1 {font-family:var(--ga2-ui);letter-spacing:-.04em;font-size:clamp(24px,3vw,36px);}
+.machine-kicker,.machine-brand p,.module-meta,.machine-jumps>span {font-family:var(--ga2-ui);text-transform:none;letter-spacing:.035em;text-shadow:none;color:#d0d5ca;}
+.machine-plate {min-width:0;}
+.v2-mode-bar {gap:6px;padding:3px 0;}
+.v2-mode-bar a,.v2-mode-bar #mobile-live-open {font:650 14px/1.2 var(--ga2-ui);text-transform:none;letter-spacing:0;gap:6px;min-width:92px;}
+.v2-mode-bar #mobile-live-open::before {content:"◉";margin-right:5px;}
+.v2-mode-bar a > span {color:#ffd090;font-size:17px;}
+#playBtn::before {content:"▶";display:inline-block;margin-right:6px;}
+#playBtn[data-playing="true"]::before {content:"■";}
+.transport .control {font:600 13px/1.2 var(--ga2-ui);}
+.control,.hint {font-family:var(--ga2-ui);font-size:13px;letter-spacing:0;text-shadow:none;color:#e3e5da;}
+.hint {color:#c3ccc1;line-height:1.45;font-size:12px;}
+.tabs {gap:6px;}
+.tabs button {font:700 14px/1.2 var(--ga2-ui);text-transform:none;letter-spacing:0;}
+.tabs button > span {font-size:19px;color:#f6cb86;}
+.tabs button[data-tab="drums"] {border-left:4px solid #ffc06d;}
+.tabs button[data-tab="acid"] {border-left:4px solid #75ded9;}
+.tabs button[data-tab="poly"] {border-left:4px solid #ceaefb;}
+.tabs button.active > span {color:#163d34;}
+.tabs button small {font:500 11px/1.2 var(--ga2-ui);}
+.module-title h2,.rack-heading h2 {font:750 clamp(19px,2vw,25px)/1.2 var(--ga2-ui);text-transform:none;letter-spacing:0;}
+#tab-drums .module-title h2 {color:#ffd095;}
+#tab-acid .module-title h2 {color:#a7f2eb;}
+#tab-poly .module-title h2 {color:#d8baff;}
+#grooveMixer > .row strong {font:750 17px/1.2 var(--ga2-ui);color:#caffb2;}
+.machine-jumps {gap:6px;}
+.machine-jumps a {font:600 13px/1.2 var(--ga2-ui);text-transform:none;letter-spacing:0;gap:5px;}
+#v2-workspace {padding:8px 12px;}
+.v2-workspace-directory-title {font:650 14px/1.2 var(--ga2-ui)!important;}
+.v2-workspace-directory:not([open]) .v2-workspace-status {display:none;}
+.v2-workspace-title {font:750 16px/1.2 var(--ga2-ui);margin:10px 0 4px;}
+.v2-workspace-link {font:600 13px/1.2 var(--ga2-ui);}
+.v2-workspace-status:empty {display:none;}
+@media(max-width:760px){.topbar{padding:10px 12px}.machine-brand p{font-size:11px}.machine-plate{display:none}.v2-mode-bar a,.v2-mode-bar #mobile-live-open{min-width:82px}.tabs button{font-size:13px}.control{font-size:13px}.module-meta{display:none}}

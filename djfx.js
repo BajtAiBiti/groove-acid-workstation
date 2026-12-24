@@ -45,12 +45,12 @@
       djFilterNode.frequency.value = 1000;
       djFilterNode.Q.value = 1.0;
 
-      // Safely insert between masterGain and ctx.destination (preserving analyser/limiter if present)
-      try {
-        masterGain.disconnect(ctx.destination);
-      } catch (e) {}
-      masterGain.connect(djFilterNode);
-      djFilterNode.connect(ctx.destination);
+      // The central mixer owns the serial output; never create a second
+      // context.destination path or disconnect another effect.
+      if (!window.GrooveMixer?.insertMasterFilter(djFilterNode)) {
+        djFilterNode = null;
+        return;
+      }
       djWired = true;
     }
 

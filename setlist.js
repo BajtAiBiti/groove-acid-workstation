@@ -101,14 +101,32 @@
     rampRafId = requestAnimationFrame(step);
   }
 
+  // Never write mirrored controls or guess what an old position-based key
+  // referred to. Stable keys follow actual instrument/lane identity.
+  function snapshotControlKey(el) {
+    if (el.id === 'setlist-name-input' || el.closest('#v2-command-center,#mobile-live-console,#drumVoiceEditor')) return null;
+    const explicit = el.id || el.name || el.getAttribute('data-param');
+    if (explicit) return /^ctrl_\d+$/.test(explicit) ? null : explicit;
+    const lane = el.closest('.deuclid-row'), ctrl = el.dataset?.ctrl;
+    if (lane && /^\d+$/.test(lane.dataset.laneIdx) && ['pulses','rot','fill'].includes(ctrl)) return 'euclid:' + lane.dataset.laneIdx + ':' + ctrl;
+    const pitch = el.getAttribute('oninput')?.match(/updateSampleParam\(\s*(\d+)\s*,\s*['"]pitch['"]/);
+    if (pitch) return 'sample:' + pitch[1] + ':pitch';
+    const poly = el.getAttribute('onchange')?.match(/changePoly(Len|Sound)\((\d+)\s*,/);
+    if (poly) return 'poly:' + poly[2] + ':' + poly[1];
+    const head = el.matches('.drum-model-sel') && el.closest('.lane-head');
+    const label = head && head.querySelector('span')?.textContent?.trim();
+    if (label) return 'drum-model:' + label;
+    return null;
+  }
+  const snapshotControls = () => Array.from(document.querySelectorAll('input[type="range"], input[type="number"], select'));
+
   // Captures all controls (sliders, selects, active pattern bank, URL hash if share-url.js exists)
   function captureSnapshot(customName) {
-    const controls = {};
-    document.querySelectorAll('input[type="range"], input[type="number"], select').forEach((el, idx) => {
-      if (el.id === 'setlist-name-input') return;
-      const key = el.id || el.name || el.getAttribute('data-param') || `ctrl_${idx}`;
-      controls[key] = el.value;
-    });
+    const controls = Object.create(null);
+    for (const el of snapshotControls()) {
+      const key = snapshotControlKey(el);
+      if (key) controls[key] = el.value;
+    }
 
     // Detect active A–H pattern button if patterns.js is loaded
     let activePatternLabel = null;
@@ -140,6 +158,7 @@
       bpm,
       pattern: activePatternLabel,
       hash: window.location.hash || '',
+      controlsVersion: 2,
       controls,
       deepState
     };
@@ -180,19 +199,25 @@
 
     // 3. Restore all sliders & selects (except BPM, which glides smoothly via rampBPMTo)
     const bpmEl = getBpmInput();
-    if (snap.controls) {
-      document.querySelectorAll('input[type="range"], input[type="number"], select').forEach((el, idx) => {
-        if (el === bpmEl || el.id === 'setlist-name-input') return;
-        const key = el.id || el.name || el.getAttribute('data-param') || `ctrl_${idx}`;
-        if (Object.prototype.hasOwnProperty.call(snap.controls, key)) {
-          const nextVal = snap.controls[key];
-          if (String(el.value) !== String(nextVal)) {
-            el.value = nextVal;
-            el.dispatchEvent(new Event('input', { bubbles: true }));
-            el.dispatchEvent(new Event('change', { bubbles: true }));
-          }
+    const compat = document.getElementById('setlist-compat-status');
+    const olderPositions = snap.controls && Object.keys(snap.controls).some(key => /^ctrl_\d+$/.test(key));
+    if (compat) compat.textContent = olderPositions ? 'Older position-based controls were not reapplied; your saved data is preserved.' : '';
+    if (snap.controls && typeof snap.controls === 'object') {
+      // A preset/control change can rebuild DOM nodes mid-recall. Re-resolve
+      // the original stable keys before writing a disconnected node.
+      const keys = [...new Set(snapshotControls().map(snapshotControlKey).filter(Boolean))];
+      for (const key of keys) {
+        if (!Object.hasOwn(snap.controls, key)) continue;
+        const el = snapshotControls().find(candidate => snapshotControlKey(candidate) === key);
+        if (!el || el === bpmEl) continue;
+        const nextVal = snap.controls[key];
+        if (!['string','number'].includes(typeof nextVal)) continue;
+        if (String(el.value) !== String(nextVal)) {
+          el.value = nextVal;
+          el.dispatchEvent(new Event('input', { bubbles: true }));
+          if (el.isConnected) el.dispatchEvent(new Event('change', { bubbles: true }));
         }
-      });
+      }
     }
 
     // 4. Smoothly glide BPM to snapshot tempo
@@ -472,6 +497,7 @@
         <button type="button" class="setlist-save-btn" id="setlist-save-btn">+ SNAPSHOT</button>
         <button type="button" class="setlist-export-btn" id="setlist-export-btn" title="Download Setlist JSON">EXPORT</button>
       </div>
+      <p class="hint" id="setlist-compat-status" role="status"></p>
       <div class="setlist-grid" id="setlist-cards-grid"></div>
     `;
 

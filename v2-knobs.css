@@ -1,0 +1,34 @@
+/* Rotary face with real native range still adjacent and keyboard-accessible. */
+.v2-rotary {
+  --v2-sweep:0deg; display:inline-grid; grid-template-rows:38px auto;
+  place-items:center; flex:none; width:45px; gap:2px; padding:2px;
+  cursor:ns-resize; touch-action:none; user-select:none;
+}
+.v2-rotary-face {
+  --v2-angle:-135deg; position:relative; display:block; width:36px;height:36px;
+  border-radius:50%;border:1px solid #6c706c;
+  background:conic-gradient(from 225deg,#e1ae55 var(--v2-sweep),#444b45 0deg 270deg,transparent 270deg);
+  box-shadow:0 2px 3px #000b,inset 0 1px 0 #ffffff35;
+}
+.v2-rotary-face::before {
+  content:"";position:absolute;inset:4px;border-radius:50%;border:1px solid #757b75;
+  background:radial-gradient(circle at 30% 20%,#545858 0%,#353937 33%,#171a18 65%,#0a0c0b 100%);
+  box-shadow:0 2px 3px #000,inset 0 1px 1px #ffffff22;
+}
+.v2-rotary-tick {
+  position:absolute;left:calc(50% - 1.5px);top:4px;width:3px;height:28px;
+  transform-origin:50% 50%;transform:rotate(var(--v2-angle));pointer-events:none;
+}
+.v2-rotary-tick::before {
+  content:"";position:absolute;top:2px;left:0;width:3px;height:9px;
+  background:#ffbe69;border-radius:2px;box-shadow:0 0 3px #ffae4755;
+}
+.v2-rotary-value {
+  margin:0;color:#b6ec6f;font:700 9px/1.1 ui-monospace,monospace;text-align:center;
+}
+.v2-rotary.is-adjusting .v2-rotary-face {outline:1px solid #ffc477;outline-offset:2px;}
+.v2-rotary.is-disabled {opacity:.45;cursor:default;}
+input[data-v2-rotary="1"]:focus-visible {outline:2px solid #b6ec6f;outline-offset:2px}
+@media(min-width:1000px){.transport .v2-rotary{width:48px;}}
+@media(max-width:540px){.v2-rotary{width:43px;}.control:has(.v2-rotary){flex-wrap:wrap;}}
+@media(prefers-reduced-motion:reduce){.v2-rotary-face{transition:none}}

@@ -2,7 +2,7 @@ name: PR validation
 
 on:
   pull_request:
-    branches: [main]
+    branches: [main, 'v2/integration']
     types: [opened, synchronize, reopened]
 
 permissions:
@@ -77,3 +77,6 @@ jobs:
           for path in sorted(sources):
               subprocess.run(["node", "--check", str(path)], check=True)
           print(f"Checked {len(scripts)} imports and {len(sources)} JavaScript files")
+
+      - name: Run silent offline regression tests
+        run: node --test tests/*.test.js

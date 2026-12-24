@@ -123,7 +123,7 @@
     }
     function fileCard() {
       const box=element("div","","ga-learn-reference");
-      box.append(element("h3","Local reference analysis"),element("p","Optional. PCM 16-bit WAV only, up to 8 MiB and three minutes. The selected file stays in this browser; no playback, upload, BPM estimate, notes or pattern extraction."));
+      box.append(element("h3","Local reference analysis"),element("p","Optional. PCM 16-bit WAV only, up to 8 MiB and three minutes. The selected file stays in this browser; no playback, upload, notes or pattern extraction. Optional approximate energy pulse rate may be unknown and is not necessarily beat tempo."));
       const label=element("label","Select your own or authorized WAV");
       const input=element("input");input.type="file";input.accept=".wav,audio/wav,audio/wave";
       label.append(input);
@@ -135,9 +135,11 @@
         if(file.size>MAX_WAV){result.textContent="File exceeds 8 MiB.";return;}
         result.textContent="Reading locally…";
         try {
-          const info=parseWav(await file.arrayBuffer());
+          const buffer=await file.arrayBuffer();
+          const info=parseWav(buffer);
           if(generation!==fileGeneration||dead)return;
           result.textContent=info.duration.toFixed(2)+" s · "+info.channels+" channel(s) · "+info.sampleRate+" Hz · RMS "+(info.rmsDbfs===null?"silence":info.rmsDbfs.toFixed(1)+" dBFS (sampled estimate)");
+          if(root.GrooveAcidReferenceV2){try{const extended=root.GrooveAcidReferenceV2.analyzeWav(buffer);result.textContent+=" · "+root.GrooveAcidReferenceV2.formatSummary(extended);}catch(_){/* Keep verified base metadata if the optional analysis is unknown. */}}
         } catch(e) {if(generation===fileGeneration&&!dead)result.textContent=e instanceof Error?e.message:"Unable to read this WAV.";}
         finally {if(generation===fileGeneration&&!dead)input.value="";}
       });
