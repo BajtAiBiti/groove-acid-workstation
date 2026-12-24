@@ -1,0 +1,73 @@
+/* Touch-first optional Mobile Live console; desktop Studio remains unchanged. */
+#mobile-live-open {
+  min-height: 44px; padding: 9px 14px; color: #b6ec6f;
+  border: 1px solid #718a50; font-weight: 800;
+}
+#mobile-live-console {
+  box-sizing: border-box; margin: auto; width: min(96vw, 600px);
+  max-width: none; max-height: 94vh; max-height: 94dvh;
+  overflow-y: auto; overscroll-behavior: contain;
+  color: #e8e8df; background: #101413; border: 1px solid #65746a;
+  border-radius: 12px; padding: 12px;
+  font: 15px/1.45 system-ui, sans-serif; color-scheme: dark;
+}
+#mobile-live-console::backdrop { background: #050807d9; }
+#mobile-live-console:not([open]) { display: none; }
+#mobile-live-console *, #mobile-live-console *::before { box-sizing: border-box; }
+#mobile-live-console .ml-header {
+  position: sticky; z-index: 3; top: -12px; display: flex;
+  justify-content: space-between; align-items: center; gap: 8px;
+  padding: 8px 0; background: #101413; border-bottom: 1px solid #46534b;
+}
+#mobile-live-console h2, #mobile-live-console h3 { margin: 0; }
+#mobile-live-console h2 { font-size: 23px; }
+#mobile-live-console h3 { font-size: 18px; color: #e1dbc8; }
+#mobile-live-console .ml-note { margin: 6px 0; color: #b9c3b9; font-size: 13px; overflow-wrap: anywhere; }
+#mobile-live-console .ml-block {
+  display: grid; gap: 10px; padding: 12px; margin: 12px 0;
+  background: #1d2421; border: 1px solid #4f5e54; border-radius: 9px;
+}
+#mobile-live-console button, #mobile-live-console select {
+  min-height: 48px; font: 700 15px/1.2 system-ui,sans-serif;
+  color: #e8e8df; background: #303b33; border: 1px solid #728074;
+  border-radius: 7px; padding: 10px; touch-action: manipulation;
+  max-width: 100%; overflow-wrap: anywhere;
+}
+#mobile-live-console button:focus-visible, #mobile-live-console select:focus-visible,
+#mobile-live-console input:focus-visible, #mobile-live-open:focus-visible {
+  outline: 3px solid #b6ec6f; outline-offset: 3px;
+}
+#mobile-live-console button:disabled, #mobile-live-console select:disabled { opacity: .65; }
+#mobile-live-console .ml-play {
+  min-height: 65px; font-size: 24px; text-transform: uppercase;
+  color: #152111; background: #b6ec6f; border-color: #e1f4bd;
+}
+#mobile-live-console .ml-play[data-playing="true"] { background: #ff9860; color: #291307; border-color: #ffd1a7; }
+#mobile-live-console .ml-range, #mobile-live-console .ml-port { display: grid; gap: 5px; font-weight: 700; min-width: 0; }
+#mobile-live-console .ml-range > span { display: flex; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+#mobile-live-console output { color: #b6ec6f; }
+#mobile-live-console input[type="range"] { width: 100%; min-height: 44px; margin: 0; accent-color: #b6ec6f; }
+#mobile-live-console .ml-scenes { display: grid; gap: 8px; grid-template-columns: repeat(4, minmax(0, 1fr)); }
+#mobile-live-console .ml-scene { display: flex; flex-direction: column; justify-content: center; align-items: center; gap: 4px; min-height: 68px; padding: 5px; }
+#mobile-live-console .ml-scene strong { font-size: 24px; }
+#mobile-live-console .ml-scene span { font-size: 10px; line-height: 1.15; }
+#mobile-live-console .ml-scene[data-state="active"] { background: #ed925e; color: #20120a; border-color: #ffcb9c; }
+#mobile-live-console .ml-scene[data-state="queued"] { background: #79dcd0; color: #0c2622; border-color: #b2fff2; opacity: 1; }
+#mobile-live-console .ml-scene[data-state="empty"] { background: #191f1c; border-color: #4a544c; }
+#mobile-live-console .ml-port select { width: 100%; min-width: 0; }
+@media (max-width: 680px) {
+  #mobile-live-console {
+    margin: 0; width: 100%; height: 100%; max-height: 100%;
+    height: 100dvh; max-height: 100dvh; border: 0; border-radius: 0;
+    padding: max(10px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right))
+      max(16px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left));
+  }
+  #mobile-live-console .ml-header { top: 0; }
+}
+@media (max-width: 340px) {
+  #mobile-live-console .ml-scenes { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  #mobile-live-console .ml-header { flex-wrap: wrap; }
+}
+@media (prefers-reduced-motion: reduce) {
+  #mobile-live-console * { animation: none !important; transition: none !important; }
+}
