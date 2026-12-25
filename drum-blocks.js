@@ -59,10 +59,52 @@ function create(report,{authorized=false,bpm,beatOffsetSeconds=0}={}){
  if(authorized!==true||!inspect?.isIssuedReport?.(report))throw Error('Use an original issued authorized inspection report.');
  const state=fromReport(report,bpm,beatOffsetSeconds);issued.add(state);return state;
 }
+const eventIndexes=new WeakMap();
+function indexFor(state){
+ let index=eventIndexes.get(state);
+ if(!index){index=new Map(state.events.map((e,i)=>[e.id,i]));eventIndexes.set(state,index);}
+ return index;
+}
+function insertBySourceOrder(ids,id,index){
+ const k=index.get(id);let lo=0,hi=ids.length;
+ while(lo<hi){const mid=(lo+hi)>>1;if(index.get(ids[mid])<k)lo=mid+1;else hi=mid;}
+ ids.splice(lo,0,id);return ids;
+}
+function recalcCell(step,ids,events,index){
+ const cell={step,eventIds:ids,activeEventIds:[],collisionCount:0,activeCount:0,mutedCount:0,excludedCount:0,status:'unknown'};
+ for(const id of ids){const event=events[index.get(id)];
+  if(event.status==='included'){cell.activeEventIds.push(id);cell.activeCount++;}else if(event.status==='muted')cell.mutedCount++;else cell.excludedCount++;
+  if(event.step!==event.originalStep||event.status!=='included')cell.status='edited';else if(cell.status==='unknown')cell.status='observed';
+ }
+ cell.collisionCount=Math.max(0,cell.activeCount-1);return cell;
+}
+function applySharedEdit(state,eventIndex,old,event){
+ const events=state.events.slice();events[eventIndex.get(event.id)]=event;
+ const changed=old.step!==event.step||old.status!==event.status;
+ let blocks=state.blocks,unplacedEventIds=state.unplacedEventIds;
+ if(changed){
+  const touched=new Set([old.step,event.step]);touched.delete(null);
+  if(touched.size){
+   blocks=state.blocks.slice();const editedBlocks=new Map();
+   for(const step of touched){
+    const bi=Math.floor(step/state.grid.stepsPerBlock),originalBlock=state.blocks[bi],ci=step-originalBlock.firstStep,oldCell=originalBlock.cells[ci];
+    let ids=oldCell.eventIds.filter(id=>id!==event.id);
+    if(step===event.step)insertBySourceOrder(ids,event.id,eventIndex);
+    let b=editedBlocks.get(bi);if(!b){b={...originalBlock,cells:originalBlock.cells.slice()};editedBlocks.set(bi,b);blocks[bi]=b;}
+    b.cells[ci]=recalcCell(step,ids,events,eventIndex);
+   }
+  }
+  if((old.step===null)!==(event.step===null)){
+   unplacedEventIds=state.unplacedEventIds.filter(id=>id!==event.id);
+   if(event.step===null)insertBySourceOrder(unplacedEventIds,event.id,eventIndex);
+  }
+ }
+ const next=freeze({...state,events,blocks,unplacedEventIds});eventIndexes.set(next,eventIndex);return next;
+}
 function updateState(state,{eventId,action,step}={}){
  if(!['move','mute','unmute','exclude','restore'].includes(action))throw Error('Only retime or exclude/restore existing source observations.');
- const index=state.events.findIndex(e=>e.id===eventId);
- if(index<0)throw Error('Existing source event not found.');
+ const eventIndex=indexFor(state),index=eventIndex.get(eventId);
+ if(index===undefined)throw Error('Existing source event not found.');
  const e={...state.events[index]};
  if(action==='move'){
   if(!Number.isInteger(step)||step<0||step>=state.grid.stepCount)throw Error('Choose an existing grid step within the source duration.');
@@ -73,9 +115,19 @@ function updateState(state,{eventId,action,step}={}){
   if(e.status==='excluded')throw Error('Restore an excluded event first.');e.status='included';
  }else if(action==='exclude')e.status='excluded';
  else {e.step=e.originalStep;e.status='included';}
- const events=state.events.slice();events[index]=e;return buildState(state.source,state.grid,events);
+ return applySharedEdit(state,eventIndex,state.events[index],e);
 }
 function edit(state,action){if(!issued.has(state))throw Error('Use an original issued drum-block editor state.');const next=updateState(state,action);issued.add(next);return next;}
+function relinkEdits(state,edits){
+ if(!issued.has(state)||!Array.isArray(edits)||edits.length>LIMITS.maxFrames)throw Error('Use fresh issued source evidence.');
+ const byFrame=new Map(state.events.map(e=>[e.sourceFrame,e])),seen=new Set(),updates=new Map();
+ for(const x of edits){
+  const e=byFrame.get(x.sourceFrame);
+  if(!e||seen.has(x.sourceFrame)||e.status!=='included'||e.step!==e.originalStep||x.start!==e.start||x.end!==e.end||x.label!==e.label||x.originalStep!==e.originalStep||!['included','muted','excluded'].includes(x.status)||!(x.step===null&&e.originalStep===null||Number.isInteger(x.step)&&x.step>=0&&x.step<state.grid.stepCount))throw Error('Saved edit does not match fresh original source evidence.');
+  seen.add(x.sourceFrame);updates.set(x.sourceFrame,{...e,step:x.step,status:x.status});
+ }
+ const next=buildState(state.source,state.grid,state.events.map(e=>updates.get(e.sourceFrame)||e));issued.add(next);return next;
+}
 function project(state){
  return freeze({format:'groove-drum-blocks-project-v1',source:state.source,grid:state.grid,chapters:state.source.chapters,
  evidence:state.events.map(e=>({id:e.id,sourceFrame:e.sourceFrame,start:e.start,end:e.end,label:e.label,confidence:e.confidence,originalStep:e.originalStep,status:'unreviewed'})),
@@ -86,5 +138,5 @@ function exportProject(state,{authorized=false}={}){
  if(authorized!==true||!issued.has(state))throw Error('Confirm authorization for the original issued drum-block editor state.');
  return project(state);
 }
-return Object.freeze({LIMITS,create,edit,exportProject,isIssuedState:s=>issued.has(s)});
+return Object.freeze({LIMITS,create,edit,relinkEdits,exportProject,isIssuedState:s=>issued.has(s)});
 });

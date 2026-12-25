@@ -42,23 +42,8 @@
       window.GrooveMixer?.duck(t, depth, rel);
     }
 
-    // Trigger duck whenever Kick (lane 0) fires on the active step
-    const origTick = window.tick;
-    if (typeof origTick === 'function') {
-      window.tick = function () {
-        if (typeof step !== 'undefined' && typeof laneState !== 'undefined' && typeof ctx !== 'undefined' && ctx) {
-          const s16 = step % 16;
-          const kickAudible = typeof isDrumAudible === 'function' ? isDrumAudible(0) : !laneState[0].mute;
-          if (laneState[0] && laneState[0].steps[s16] && kickAudible && (window.GrooveMixer?.isChannelAudible('kick') ?? true)) {
-            const swingEl = document.getElementById('swing');
-            const swing = swingEl ? (Number(swingEl.value) - 50) / 50 * 0.04 : 0;
-            const t = ctx.currentTime + (s16 % 2 === 1 ? swing : 0);
-            triggerSidechainDuck(t);
-          }
-        }
-        origTick();
-      };
-    }
+    // The main scheduler calls this after its effective-step and audibility gates.
+    window.GrooveSidechain = Object.freeze({trigger: triggerSidechainDuck});
   }
 
   if (document.readyState === 'loading') {

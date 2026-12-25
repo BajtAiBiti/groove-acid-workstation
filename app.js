@@ -104,7 +104,16 @@ function tick() {
   const d3 = getEffectiveDrumStep(3, s16, section);
   const d4 = getEffectiveDrumStep(4, s16, section);
 
-  if (d0 && isDrumAudible(0)) playKick(t, getStepVelNorm(0, s16, d0));
+  if (d0 && isDrumAudible(0)) {
+    const velocity = getStepVelNorm(0, s16, d0);
+    const voice = window.GrooveDrumLibrary?.getVoice(0);
+    // Duck only for the effective scheduled kick, not the unmodified ABAC lane.
+    if (velocity > 0 && (window.GrooveMixer?.isChannelAudible('kick') ?? true) &&
+        (voice?.modelId !== 'local-sample' || voice.sampleLoaded)) {
+      window.GrooveSidechain?.trigger(t);
+    }
+    playKick(t, velocity);
+  }
   if (d1 && isDrumAudible(1)) playNoise(t, 0.13, false, (section === 'D' && s16 >= 12 ? 0.42 : 0.35) * getStepVelNorm(1, s16, d1) / 0.9);
   if (d2 && isDrumAudible(2)) {
     chokeOpenHat(t);

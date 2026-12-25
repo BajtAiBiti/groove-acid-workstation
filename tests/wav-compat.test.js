@@ -36,3 +36,25 @@ test('coordinated adjusted dry estimate measures existing WAV scalars, no wavefo
  await assert.rejects(api.inspectAdjustedSampleDescriptors(bytes,{format:'wav',authorized:true,current:{...current,kind:'poly',velocity:.5},preview:{...preview,kind:'poly',velocity:.5}}),/bounded/);
  const ac=new AbortController();ac.abort();await assert.rejects(api.inspectAdjustedSampleDescriptors(bytes,{format:'wav',authorized:true,current,preview,signal:ac.signal}),/cancelled/);assert.equal(api.isBusy(),false);
 });
+
+test('offline lane graph stays bounded, uses real lane filters and keeps silence unknown',async()=>{
+ const original=globalThis.OfflineAudioContext,graphs=[];
+ class Offline {
+  constructor(ch,n,rate){this.n=n;this.ch=ch;this.rate=rate;this.destination={};graphs.push(this);this.filters=[];}
+  createBuffer(ch,n,rate=this.rate){return {length:n,numberOfChannels:ch,sampleRate:rate,getChannelData:()=>new Float32Array(n)}}
+  createBufferSource(){return {connect:x=>x,start(){},stop(){},playbackRate:{}}}
+  createGain(){return {connect:x=>x,gain:{setValueAtTime(){},linearRampToValueAtTime(){}}}}
+  createBiquadFilter(){const f={connect:x=>x,frequency:{},gain:{}};this.filters.push(f);return f;}
+  async startRendering(){return this.createBuffer(this.ch,this.n,this.rate)}
+ }
+ const bytes=wav({count:16000}).b,current={kind:'drum',audible:true,tune:0,decay:1,velocity:.2,level:100,low:0,high:0};
+ try{
+  globalThis.OfflineAudioContext=Offline;
+  const opts={format:'wav',current,preview:{...current,tune:12,decay:.5,high:3}};
+  await assert.rejects(api.inspectAdjustedSampleDescriptors(bytes,opts),/authorized/);assert.equal(graphs.length,0);
+  const x=await api.inspectAdjustedSampleDescriptors(bytes,{...opts,authorized:true});
+  assert.deepEqual(graphs.map(g=>g.n),[16000,4000]);
+  assert.deepEqual(graphs[1].filters.map(f=>[f.type,f.frequency.value,f.gain.value]),[['lowshelf',120,0],['highshelf',4500,3]]);
+  assert.equal(x.after.status,'unknown');assert.equal(x.before.buffer,undefined);assert.match(x.warning,/Measured offline/);
+ }finally{if(original)globalThis.OfflineAudioContext=original;else delete globalThis.OfflineAudioContext;}
+});

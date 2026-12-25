@@ -387,6 +387,7 @@ async function measureClipPcm(pcm,signal,estimated=false){
    for(let ch=0;ch<pcm.channels;ch++){
     re.fill(0);im.fill(0);let blockEnergy=0;
     for(let j=0;j<actual;j++){const v=pcm.sample(start+j,ch),q=Math.min(3,Math.floor((start+j)*4/pcm.count)),e=v*v;
+     if(!Number.isFinite(v)||!Number.isFinite(e))throw Error('Invalid sample measurement.');
      energy+=e;blockEnergy+=e;quarter[q]+=e;peak=Math.max(peak,Math.abs(v));
      re[j]=v*(actual>1?.5-.5*Math.cos(2*Math.PI*j/(actual-1)):1);
     }
@@ -409,7 +410,53 @@ async function measureClipPcm(pcm,signal,estimated=false){
 function adjustmentParams(p){if(!p||!['drum','poly'].includes(p.kind)||typeof p.audible!=='boolean'||!Number.isInteger(p.tune)||p.tune< -12||p.tune>12||!Number.isFinite(p.decay)||p.decay<.5||p.decay>2||!Number.isFinite(p.velocity)||p.velocity<0||p.velocity>1||!Number.isFinite(p.level)||p.level<0||p.level>130||!Number.isFinite(p.low)||Math.abs(p.low)>9||!Number.isFinite(p.high)||Math.abs(p.high)>9||(p.kind==='poly'&&(p.tune!==0||p.decay!==1||p.velocity!==.5)))throw Error('Use bounded native one-shot settings.');return Object.freeze({kind:p.kind,audible:p.audible,tune:p.tune,decay:p.decay,velocity:p.velocity,level:p.level,low:p.low,high:p.high});}
 function shelfCoefficients(rate,hz,db,high){const A=10**(db/40),w=2*Math.PI*hz/rate,c=Math.cos(w),s=Math.sin(w),beta=Math.SQRT2*Math.sqrt(A)*s;const f=high?[A*((A+1)+(A-1)*c+beta),-2*A*((A-1)+(A+1)*c),A*((A+1)+(A-1)*c-beta),(A+1)-(A-1)*c+beta,2*((A-1)-(A+1)*c),(A+1)-(A-1)*c-beta]:[A*((A+1)-(A-1)*c+beta),2*A*((A-1)-(A+1)*c),A*((A+1)-(A-1)*c-beta),(A+1)+(A-1)*c+beta,-2*((A-1)+(A+1)*c),(A+1)+(A-1)*c-beta];return [f[0]/f[3],f[1]/f[3],f[2]/f[3],f[4]/f[3],f[5]/f[3]];}
 function dryEstimatePcm(pcm,p){const ratio=2**(p.tune/12),used=Math.max(1,Math.min(pcm.count,Math.floor(pcm.count*p.decay))),count=Math.max(1,Math.floor(used/ratio)),duration=count/pcm.rate,amp=(p.audible?p.level/100:0)*p.velocity;const cs=[shelfCoefficients(pcm.rate,120,p.low,false),shelfCoefficients(pcm.rate,4500,p.high,true)],state=Array.from({length:pcm.channels},()=>({next:0,filters:[[0,0],[0,0]]}));return {count,rate:pcm.rate,channels:pcm.channels,duration,sample(i,ch){const st=state[ch];if(i!==st.next++)throw Error('Nonsequential scalar measurement.');const x=i*ratio,j=Math.min(used-1,Math.floor(x)),k=Math.min(used-1,j+1);let v=(pcm.sample(j,ch)+(pcm.sample(k,ch)-pcm.sample(j,ch))*(x-Math.floor(x)))*amp;if(p.kind==='drum')v*=Math.min(1,Math.max(0,(duration-i/pcm.rate)/.008));for(let n=0;n<2;n++){const q=cs[n],z=st.filters[n],y=q[0]*v+z[0];z[0]=q[1]*v-q[3]*y+z[1];z[1]=q[2]*v-q[4]*y;v=y;}if(!Number.isFinite(v))throw Error('Invalid estimated sample measurement.');return v;}};}
-async function inspectAdjustedSampleDescriptors(bytes,{format,authorized=false,current,preview,signal}={}){const a=adjustmentParams(current),b=adjustmentParams(preview);if(a.kind!==b.kind||a.audible!==b.audible)throw Error('Preview must use same lane type and audibility.');return reserveAnalysis(async()=>{if(authorized!==true||!(bytes instanceof ArrayBuffer)||bytes.byteLength>2*1024*1024||!['wav','mp3'].includes(format))throw Error('Confirm authorized local one-shot up to 2 MiB.');abortCheck(signal);const copy=bytes.slice(0),meta=format==='wav'?readWav(copy):readMp3(copy);if(meta.duration>3+(format==='mp3'?11520/meta.rate:0))throw Error('One-shot must be no more than three seconds.');const pcm=format==='wav'?meta:await decodeMp3(copy,meta,signal);if(pcm.duration>3||pcm.count*pcm.channels*4>2*1024*1024)throw Error('Decoded one-shot exceeds bounds.');const raw=await measureClipPcm(pcm,signal),before=await measureClipPcm(dryEstimatePcm(pcm,a),signal,true),after=await measureClipPcm(dryEstimatePcm(pcm,b),signal,true);abortCheck(signal);return Object.freeze({raw,before,after,current:a,preview:b,warning:'Estimated dry original one-shot: linear source-rate resampling, native tune/decay, 8 ms drum end fade, specified hit velocity, channel level and estimated 120/4500 Hz shelf EQ. No pan, group, master, limiter, ducking, FX, mixer-rate conversion or filter tail measured. Not acoustic identity, no waveform output.'});});}
+// Measure existing authorized one-shots only. No live context or output device.
+async function measureLanePair(pcm,a,b,signal){
+ const Offline=globalThis.OfflineAudioContext||globalThis.webkitOfflineAudioContext;
+ if(typeof Offline!=='function'){
+  const before=await measureClipPcm(dryEstimatePcm(pcm,a),signal,true);
+  const after=await measureClipPcm(dryEstimatePcm(pcm,b),signal,true);
+  return {before,after,warning:'Fallback dry estimate. Offline Web Audio unavailable.'};
+ }
+ async function processLane(p){
+  abortCheck(signal);
+  const speed=2**(p.tune/12);
+  const used=pcm.duration*Math.min(1,p.decay),end=used/speed;
+  const length=Math.max(1,Math.ceil(end*pcm.rate));
+  const ctx=new Offline(pcm.channels,length,pcm.rate);
+  const audio=ctx.createBuffer(pcm.channels,pcm.count,pcm.rate);
+  for(let ch=0;ch<pcm.channels;ch++){
+   const data=audio.getChannelData(ch);
+   for(let i=0;i<pcm.count;i++)data[i]=pcm.sample(i,ch);
+  }
+  const src=ctx.createBufferSource(),hit=ctx.createGain(),level=ctx.createGain();
+  src.buffer=audio;src.playbackRate.value=speed;
+  hit.gain.setValueAtTime(p.velocity,0);
+  if(p.kind==='drum'){
+   hit.gain.setValueAtTime(p.velocity,Math.max(0,end-.008));
+   hit.gain.linearRampToValueAtTime(0,end);
+  }
+  function shelf(type,hz,db){
+   const eq=ctx.createBiquadFilter();eq.type=type;
+   eq.frequency.value=hz;eq.gain.value=db;return eq;
+  }
+  level.gain.value=p.audible?p.level/100:0;
+  src.connect(hit).connect(shelf('lowshelf',120,p.low))
+     .connect(shelf('highshelf',4500,p.high)).connect(level).connect(ctx.destination);
+  src.start(0,0,used);src.stop(end);
+  const rendered=await ctx.startRendering();
+  abortCheck(signal);
+  if(!rendered||rendered.length!==length||rendered.sampleRate!==pcm.rate||rendered.numberOfChannels!==pcm.channels||typeof rendered.getChannelData!=='function')throw Error('Offline render dimensions do not match the requested analysis.');
+  const channels=Array.from({length:pcm.channels},(_,i)=>rendered.getChannelData(i));
+  if(channels.some(data=>!(data instanceof Float32Array)||data.length!==length))throw Error('Offline render channel length does not match the requested analysis.');
+  return measureClipPcm({count:length,rate:pcm.rate,channels:pcm.channels,duration:length/pcm.rate,
+    sample:(i,ch)=>channels[ch][i]},signal);
+ }
+ const before=await processLane(a);
+ const after=Object.keys(a).every(k=>a[k]===b[k])?before:await processLane(b);
+ return {before,after,warning:'Measured offline at '+pcm.rate+' Hz with tuning, envelope, lane EQ and level. Excludes pan, fill variations, choke, buses, FX and filter tails. No acoustic identity inferred.'};
+}
+async function inspectAdjustedSampleDescriptors(bytes,{format,authorized=false,current,preview,signal}={}){const a=adjustmentParams(current),b=adjustmentParams(preview);if(a.kind!==b.kind||a.audible!==b.audible)throw Error('Preview must use same lane type and audibility.');return reserveAnalysis(async()=>{if(authorized!==true||!(bytes instanceof ArrayBuffer)||bytes.byteLength>2*1024*1024||!['wav','mp3'].includes(format))throw Error('Confirm authorized local one-shot up to 2 MiB.');abortCheck(signal);const copy=bytes.slice(0),meta=format==='wav'?readWav(copy):readMp3(copy);if(meta.duration>3+(format==='mp3'?11520/meta.rate:0))throw Error('One-shot must be no more than three seconds.');const pcm=format==='wav'?meta:await decodeMp3(copy,meta,signal);if(pcm.duration>3||pcm.count*pcm.channels*4>2*1024*1024)throw Error('Decoded one-shot exceeds bounds.');const raw=await measureClipPcm(pcm,signal); const pair=await measureLanePair(pcm,a,b,signal);abortCheck(signal);return Object.freeze({raw,...pair,current:a,preview:b});});}
 async function inspectIssuedSourceSlice(buffer,report,start,end,{authorized=false,signal}={}){
  return reserveAnalysis(async()=>{
   if(authorized!==true||!buffer||issuedBuffers.get(buffer)!==report||!issuedReports.has(report))throw Error('Use an authorized original issued source buffer and report.');

@@ -77,27 +77,50 @@ function compareBlock(draft,index,report,identity,kind,buffer){
   for(const a of data)for(let i=from;i<from+n;i++){const x=a[i];editedEnergy+=x*x;editedPeak=Math.max(editedPeak,Math.abs(x));}}
  const denom=total*buffer.numberOfChannels;return Object.freeze({originalRms:Math.sqrt(originalEnergy/denom),editedRms:Math.sqrt(editedEnergy/denom),originalPeak,editedPeak,coverage:covered/total,omittedSeconds:(total-covered)/rate,clips:current.length,duration:total/rate,warning:'Raw approximate sample-aligned measurements only; omitted time is not a match. Mixer/FX output and isolation are not measured.'});
 }
-function createController({bridge,analyze,describeSlice,onReport,onClear=()=>{},getDraft,isIssuedDraft,onChange=()=>{},available=()=>true}){
- let state='idle',pending=false,ac=null,clipAc=null,epoch=0,report=null,identity=null,buffer=null,kind='mix',mode='markers',nodes=[],message='',progress=0;
+const SOURCE_FORMAT='groove-original-source-relink-v1';
+const fields=(o,k)=>!!o&&typeof o==='object'&&!Array.isArray(o)&&Object.keys(o).length===k.length&&k.every(x=>Object.hasOwn(o,x));
+function validateSourceSlot(s){
+ if(!fields(s,['format','sha256','bytes','codec','kind','mode','bpm','offset','block','duration','edits'])||s.format!==SOURCE_FORMAT||typeof s.sha256!=='string'||!(/^[0-9a-f]{64}$/).test(s.sha256)||!['wav','mp3'].includes(s.codec)||!Number.isInteger(s.bytes)||s.bytes<1||s.bytes>(s.codec==='mp3'?32:128)*1024*1024||!['mix','drums'].includes(s.kind)||!['markers','fidelity'].includes(s.mode)||!Number.isFinite(s.duration)||s.duration<=0||s.duration>600||!Number.isFinite(s.bpm)||s.bpm<30||s.bpm>300||!Number.isFinite(s.offset)||s.offset<0||s.offset>=s.duration||!Number.isInteger(s.block)||s.block<0||s.block>=188||!Array.isArray(s.edits)||s.edits.length>14063)return false;
+ const seen=new Set(),stepSeconds=60/s.bpm/4;let steps=Math.ceil((s.duration-s.offset)/stepSeconds);while(steps>0&&s.offset+(steps-1)*stepSeconds>=s.duration)steps--;
+ if(steps<1||steps>12000||s.block>=Math.ceil(steps/64))return false;
+ for(const e of s.edits){if(!fields(e,['sourceFrame','start','end','label','originalStep','step','status'])||!Number.isInteger(e.sourceFrame)||e.sourceFrame<0||e.sourceFrame>=14063||seen.has(e.sourceFrame)||!Number.isFinite(e.start)||!Number.isFinite(e.end)||e.start<0||e.end<=e.start||e.end>s.duration||!['low transient','mid transient','high transient'].includes(e.label)||![e.originalStep,e.step].every(x=>x===null||Number.isInteger(x)&&x>=0&&x<steps)||!['included','muted','excluded'].includes(e.status)||(e.step===null&&e.originalStep!==null)||(e.status==='included'&&e.step===e.originalStep))return false;seen.add(e.sourceFrame);}
+ return true;
+}
+async function digestBytes(bytes){if(!globalThis.crypto?.subtle?.digest)return null;const hash=new Uint8Array(await globalThis.crypto.subtle.digest('SHA-256',bytes));return [...hash].map(x=>x.toString(16).padStart(2,'0')).join('');}
+function createController({bridge,analyze,describeSlice,onReport,onClear=()=>{},getDraft,isIssuedDraft,onChange=()=>{},available=()=>true,digest=digestBytes}){
+ let state='idle',pending=false,ac=null,clipAc=null,epoch=0,report=null,identity=null,buffer=null,kind='mix',mode='markers',nodes=[],message='',progress=0,fingerprint=null,sourceBytes=0,codec=null;
  const issuedClipRefs=new WeakMap();
  const ownsTransport=()=>state!=='idle';const snapshot=()=>Object.freeze({state,pending,message,progress,kind,mode,duration:report?.duration||0});const emit=()=>onChange(snapshot());
  function stopNodes(){const old=nodes;nodes=[];for(const n of old){n.onended=null;try{n.stop();}catch{}try{n.disconnect();}catch{}}}
  function stop(reason='Stopped. Edit or choose a block, then press main Play.'){if(!['starting','playing'].includes(state))return;++epoch;stopNodes();state='ready';message=reason;bridge.setPlaying(false);emit();}
- function clear(reason='One-file source cleared. Studio unchanged.'){const old=report,wasOwned=ownsTransport();++epoch;ac?.abort();ac=null;clipAc?.abort();clipAc=null;stopNodes();report=null;buffer=null;identity=null;state='idle';progress=0;message=reason;if(wasOwned)bridge.setPlaying(false);if(old)onClear(old);emit();}
- async function load(file,{authorized=false,sourceKind='mix',bpm,playMode='markers'}={}){
+ function clear(reason='One-file source cleared. Studio unchanged.'){const old=report,wasOwned=ownsTransport();++epoch;ac?.abort();ac=null;clipAc?.abort();clipAc=null;stopNodes();report=null;buffer=null;identity=null;fingerprint=null;sourceBytes=0;codec=null;state='idle';progress=0;message=reason;if(wasOwned)bridge.setPlaying(false);if(old)onClear(old);emit();}
+ async function load(file,{authorized=false,sourceKind='mix',bpm,playMode='markers',relink=null}={}){
+  if(relink!==null&&(!validateSourceSlot(relink)||relink.kind!==sourceKind||relink.mode!==playMode||relink.bpm!==bpm))throw Error('Invalid original-source relink metadata.');
   if(authorized!==true)throw Error('Confirm ownership or permission for the local recording.');
   if(pending||ownsTransport()||!available()||!bridge.canLoad())throw Error('Stop Studio, clear other imports and wait for any pending decode.');
   const format=String(file?.name||'').toLowerCase().match(/\.(wav|mp3)$/)?.[1];if(!format||typeof file.arrayBuffer!=='function'||!Number.isInteger(file.size)||file.size<=0||file.size>(format==='mp3'?32:128)*1024*1024)throw Error('Choose a local WAV or MP3 within the size limits.');
   if(!['markers','fidelity'].includes(playMode)||!['mix','drums'].includes(sourceKind)||!Number.isFinite(bpm)||bpm<30||bpm>300)throw Error('Choose a source type and grid BPM.');
+  if(relink&&(format!==relink.codec||file.size!==relink.bytes))throw Error('Selected file size or format does not match the saved original.');
   state='loading';pending=true;kind=sourceKind;mode=playMode;progress=0;message='Inspecting and preparing original source clips…';const run=++epoch,controller=ac=new AbortController();emit();
   try{const bytes=await file.arrayBuffer();if(run!==epoch||controller.signal.aborted)return false;if(!(bytes instanceof ArrayBuffer)||bytes.byteLength!==file.size)throw Error('Source file size changed.');
+   let hash=null;try{hash=await digest(bytes);}catch(e){if(relink)throw e;}if(run!==epoch||controller.signal.aborted)return false;
+   if(hash!==null&&(typeof hash!=='string'||!(/^[0-9a-f]{64}$/).test(hash)))hash=null;
+   if(relink&&hash!==relink.sha256)throw Error('Original file SHA-256 does not match. No decode or edits applied.');
+   if(!bridge.canLoad())throw Error('Studio transport changed before inspection.');
    const result=await analyze(bytes,{format,authorized:true,signal:controller.signal,onProgress:p=>{if(run===epoch&&!controller.signal.aborted){progress=p;emit();}}});
    if(run!==epoch||controller.signal.aborted)return false;if(!bridge.canLoad())throw Error('Studio transport changed during inspection.');
    const b=result?.buffer,r=result?.report;if(!b||!r||!Number.isInteger(b.length)||b.length<1||![1,2].includes(b.numberOfChannels)||!Number.isFinite(b.sampleRate)||b.sampleRate<16000||b.sampleRate>48000||b.length*b.numberOfChannels*4>MAX||Math.abs(b.length/b.sampleRate-r.duration)>1/b.sampleRate)throw Error('Decoded source does not match inspection.');
-   buffer=b;report=r;const draft=onReport(r,bpm,kind);if(!isIssuedDraft(draft)||!draft.source?.identity)throw Error('Could not build source-backed grid.');identity=draft.source.identity;
+   if(relink&&r.duration!==relink.duration)throw Error('Fresh source duration differs from saved analysis. No edits applied.');
+   buffer=b;report=r;const draft=onReport(r,bpm,kind,relink);if(!isIssuedDraft(draft)||!draft.source?.identity)throw Error('Could not build source-backed grid.');identity=draft.source.identity;fingerprint=hash;sourceBytes=file.size;codec=format;
    if(run!==epoch||controller.signal.aborted)return false;
    state='ready';message=mode==='fidelity'?'Original block ready. Unknown markers do not mute source audio. Edit real observations or press main Play.':'One file ready. Edit source markers, then press main Play to hear the selected block.';progress=1;emit();return true;
   }catch(e){if(run===epoch){clear(String(e?.message||'One-file analysis failed.'));throw e;}return false;}finally{pending=false;if(ac===controller)ac=null;emit();}
+ }
+ function portableSource({authorized=false}={}){
+  if(authorized!==true||state!=='ready'||pending||clipAc||!fingerprint||!bridge.canLoad())return null;
+  const current=getDraft(),draft=current?.draft;if(!isIssuedDraft(draft)||draft.source?.identity!==identity)return null;
+  const slot={format:SOURCE_FORMAT,sha256:fingerprint,bytes:sourceBytes,codec,kind,mode,bpm:draft.grid.bpm,offset:draft.grid.beatOffsetSeconds,block:current.block,duration:report.duration,edits:draft.events.filter(e=>e.step!==e.originalStep||e.status!=='included').map(({sourceFrame,start,end,label,originalStep,step,status})=>Object.freeze({sourceFrame,start,end,label,originalStep,step,status}))};
+  return validateSourceSlot(slot)?Object.freeze({...slot,edits:Object.freeze(slot.edits)}):null;
  }
  function gridChanged(){clipAc?.abort();if(['starting','playing'].includes(state))stop('Source grid edited. Press Play again to hear the changed block.');}
  async function transport(event){if(!ownsTransport())return false;if(['starting','playing'].includes(state)){stop();return true;}if(event?.isTrusted!==true||state!=='ready')return true;if(clipAc){message='Wait for source descriptor measurement to finish.';emit();return true;}
@@ -131,7 +154,7 @@ function createController({bridge,analyze,describeSlice,onReport,onClear=()=>{},
  }
  function compare(){if(state!=='ready'||!buffer||!report)throw Error('Stop source playback before comparison.');const current=getDraft();if(!isIssuedDraft(current?.draft))throw Error('Source grid unavailable.');return mode==='fidelity'?compareFidelity(current.draft,current.block,report,identity,kind,buffer):compareBlock(current.draft,current.block,report,identity,kind,buffer);}
  function setMode(next){if(!['fidelity','markers'].includes(next)||state==='loading')return false;if(next!==mode){gridChanged();mode=next;message=mode==='fidelity'?'Source fidelity: original intervals retained unless explicitly edited.':'Marker-only: only selected candidate clips; other source intervals omitted.';emit();}return true;}
- return Object.freeze({load,clear,stop,gridChanged,transport,compare,setMode,ownsTransport,snapshot,describeEvent,ownsDescriptor:ref=>!!report&&issuedClipRefs.get(ref)===report,usesReport:r=>report!==null&&r===report});
+ return Object.freeze({load,portableSource,clear,stop,gridChanged,transport,compare,setMode,ownsTransport,snapshot,describeEvent,ownsDescriptor:ref=>!!report&&issuedClipRefs.get(ref)===report,usesReport:r=>report!==null&&r===report});
 }
-return Object.freeze({createController,plan,compareBlock,planFidelity,compareFidelity});
+return Object.freeze({createController,validateSourceSlot,plan,compareBlock,planFidelity,compareFidelity});
 });

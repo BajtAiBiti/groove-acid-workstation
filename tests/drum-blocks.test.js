@@ -26,7 +26,7 @@ test('genuine authorized silence yields only unknown grid cells; forged reports 
 // Test private pure grid transforms using inert observation metadata. This fixture is not accepted
 // by the public API and is not synthesized musical audio or an actual recording.
 const sandbox={module:{exports:{}},require:()=>inspect};
-vm.runInNewContext(fs.readFileSync(__dirname+'/../drum-blocks.js','utf8').replace(/return Object\.freeze\(\{LIMITS,create,edit,exportProject[^}]*\}\);/,'return Object.freeze({fromReport,updateState,project});'),sandbox);
+vm.runInNewContext(fs.readFileSync(__dirname+'/../drum-blocks.js','utf8').replace(/return Object\.freeze\(\{LIMITS,create,edit,relinkEdits,exportProject[^}]*\}\);/,'return Object.freeze({fromReport,updateState,project,buildState});'),sandbox);
 const privateApi=sandbox.module.exports;
 function f(start,end,label,status='observed'){return {start,end,status,percussion:{status:'candidate',label,confidence:.6}};}
 test('inert observed markers only, collisions retained, unknown cells and unplaced leading/tail events',()=>{
@@ -55,4 +55,25 @@ test('bounded full 600-second grid, no invented final event or extended chapter'
  assert.equal(state.blocks.at(-1).stepEnd,12000);assert.equal(state.events[0].step,null);assert.equal(state.unplacedEventIds[0],'frame-0');
  assert.equal(state.blocks.at(-1).chapterIndices[0],13);
  assert.ok(state.blocks.flatMap(b=>b.cells).every(c=>c.status==='unknown'));
+});
+
+test('fresh issued mock observation reconciliation validates coordinates without adding events',()=>{
+ const fixture={duration:1,windowSeconds:.05,hopSeconds:.025,chapters:[{index:0,start:0,end:1}],frames:[{status:'observed',start:.125,end:.175,percussion:{status:'candidate',label:'low transient',confidence:.8}}]};
+ const sandbox={module:{exports:{}},require:()=>({isIssuedReport:r=>r===fixture})};
+ vm.runInNewContext(fs.readFileSync(__dirname+'/../drum-blocks.js','utf8'),sandbox);
+ const api=sandbox.module.exports,state=api.create(fixture,{authorized:true,bpm:120});
+ const e=state.events[0],x={sourceFrame:e.sourceFrame,start:e.start,end:e.end,label:e.label,originalStep:e.originalStep,step:3,status:'muted'};
+ const result=api.relinkEdits(state,[x]);assert.equal(result.events.length,1);assert.equal(result.events[0].step,3);assert.equal(result.events[0].status,'muted');
+ for(const bad of [{...x,end:.19},{...x,label:'mid transient'},{...x,sourceFrame:1},{...x,originalStep:7}])assert.throws(()=>api.relinkEdits(state,[bad]),/fresh/);
+ assert.throws(()=>api.relinkEdits(state,[x,x]),/fresh/);assert.throws(()=>api.relinkEdits({...state},[x]),/issued/);
+});
+
+test('structural edits exactly match full rebuild and retain untouched identities',()=>{
+ const report={duration:20,windowSeconds:.05,hopSeconds:.025,chapters:[{index:0,start:0,end:20}],frames:[f(.01,.06,'low transient'),f(.25,.3,'low transient'),f(.27,.32,'mid transient'),f(8.5,8.55,'high transient'),f(16.2,16.25,'low transient')]};
+ let s=privateApi.fromReport(report,120,.1);
+ const acts=[['frame-0','move',70],['frame-0','mute'],['frame-0','unmute'],['frame-0','exclude'],['frame-0','restore'],['frame-1','move',100],['frame-2','move',100],['frame-1','mute'],['frame-2','exclude'],['frame-1','restore'],['frame-2','restore']];
+ for(const [eventId,action,step] of acts){const before=s,old=before.events.find(e=>e.id===eventId);s=privateApi.updateState(before,{eventId,action,step});const next=s.events.find(e=>e.id===eventId);assert.deepEqual(s,privateApi.buildState(s.source,s.grid,s.events));assert(Object.isFrozen(s)&&Object.isFrozen(next));assert.equal(before.events.find(e=>e.id===eventId),old);const touched=new Set([old.step,next.step].filter(x=>x!==null).map(x=>Math.floor(x/64)));for(let i=0;i<before.blocks.length;i++)if(!touched.has(i))assert.equal(s.blocks[i],before.blocks[i]);assert.equal(s.source,before.source);assert.equal(s.grid,before.grid);}
+});
+test('maximum metadata-only grid repeated edits preserve untouched blocks',()=>{
+ const r={duration:600,windowSeconds:.01,hopSeconds:600/14063,chapters:Array.from({length:14},(_,index)=>({index,start:index*45,end:Math.min(600,(index+1)*45)})),frames:Array.from({length:14063},(_,i)=>f(i*600/14063,i*600/14063+.01,'low transient'))};let s=privateApi.fromReport(r,300,0);assert.equal(s.grid.stepCount,12000);for(let i=0;i<20;i++){const previous=s;s=privateApi.updateState(s,{eventId:'frame-'+(14062-i),action:'mute'});assert.equal(s.blocks[0],previous.blocks[0]);}assert.deepEqual(s,privateApi.buildState(s.source,s.grid,s.events));
 });

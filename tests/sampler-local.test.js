@@ -17,3 +17,18 @@ test('local sampler permission, cancellation, safe label and empty local silence
  const completed=env.window.loadSampleFile(0,{files:[file]});await new Promise(r=>setImmediate(r));resolve({mock:true});await completed;assert.equal(slot.buffer.mock,true);assert.match(container.innerHTML,/&lt;em&gt;sample/);assert.doesNotMatch(container.innerHTML,/<em>sample/);assert.equal(initCalls,0);
  env.window.clearSampleFile(0);await env.window.fireSamplePad(0);assert.equal(initCalls,0);assert.equal(env.auditLoads[0].localMode,true);env.window.useClassicSample(0);assert.equal(env.auditLoads[0].localMode,false);assert.equal(initCalls,0);
 });
+
+test('local pad pending starts fail closed on Stop, reservations bounded, mute cancels active owned nodes',async()=>{
+ const section=(start,end)=>source.slice(source.indexOf(start),source.indexOf(end,source.indexOf(start)));
+ const code=section('    const loads=','    function getActiveBank()')+section('    window.fireSamplePad =','    function renderSampler()')+';globalThis.auditLoads=loads;';
+ const slot={buffer:{length:1,numberOfChannels:1,sampleRate:16000},pitch:1,reverse:false,mute:false,steps:Array(16).fill(0)};
+ let resumes=[],attempts=0,nodes=[],gainDisconnects=0;
+ const mockCtx={state:'suspended',currentTime:0,resume(){return new Promise(r=>resumes.push(r));},createBufferSource(){attempts++;const n={playbackRate:{setValueAtTime(){}},connect(){},disconnect(){this.disconnected=(this.disconnected||0)+1;},start(){this.started=true},stop(){this.stopped=(this.stopped||0)+1;}};nodes.push(n);return n;},createGain(){return {gain:{setValueAtTime(){}},connect(){},disconnect(){gainDisconnects++;}}}};
+ const env={slots:[slot],window:{addEventListener(){}},ctx:mockCtx,masterGain:{},document:{getElementById:()=>({value:'100'})},initAudio(){},renderSampler(){},ArrayBuffer,AbortController};
+ vm.runInNewContext(code,env);env.auditLoads[0].localMode=true;
+ const pending=Array.from({length:9},()=>env.window.fireSamplePad(0));assert.equal(resumes.length,8);assert.equal(env.auditLoads[0].starting,8);assert.equal(env.window.GrooveSamplerLocal.hasActive(),true);
+ env.window.GrooveSamplerLocal.stopAll();assert.equal(env.window.GrooveSamplerLocal.hasActive(),true);mockCtx.state='running';resumes.forEach(r=>r());await Promise.all(pending);assert.equal(attempts,0);assert.equal(env.auditLoads[0].starting,0);assert.equal(env.window.GrooveSamplerLocal.hasActive(),false);
+ await Promise.all(Array.from({length:9},()=>env.window.fireSamplePad(0)));assert.equal(attempts,8);assert.equal(env.auditLoads[0].active.size,8);env.window.toggleSampleMute(0);assert.equal(env.window.GrooveSamplerLocal.hasActive(),false);assert(nodes.every(n=>n.stopped===1&&n.disconnected===1));assert.equal(gainDisconnects,8);await env.window.fireSamplePad(0);assert.equal(attempts,8);
+ env.window.toggleSampleMute(0);mockCtx.state='suspended';resumes=[];const muted=env.window.fireSamplePad(0);env.window.updateSampleParam(0,'mute',true);mockCtx.state='running';resumes.forEach(r=>r());await muted;assert.equal(attempts,8);assert.equal(env.auditLoads[0].starting,0);
+ env.window.updateSampleParam(0,'mute',false);mockCtx.state='suspended';resumes=[];const clear=env.window.fireSamplePad(0);env.window.clearSampleFile(0);mockCtx.state='running';resumes.forEach(r=>r());await clear;assert.equal(attempts,8);assert.equal(slot.buffer,null);assert.equal(env.window.GrooveSamplerLocal.hasActive(),false);
+});

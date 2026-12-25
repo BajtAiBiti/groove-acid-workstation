@@ -90,10 +90,11 @@
       { presetIdx: 3, customName: null, buffer: null, pitch: 1.0, reverse: false, mute: false, speechOn: false, steps: [0,0,0,0, 0,0,0,0, 0,0,0,0, 0,0,0,0] }
     ];
 
-    const loads=slots.map(()=>({epoch:0,pending:false,controller:null,localMode:false,active:new Set()}));
+    const loads=slots.map(()=>({epoch:0,playEpoch:0,starting:0,pending:false,controller:null,localMode:false,active:new Set()}));
+    const MAX_PAD_VOICES=8;
     const validSlot=i=>Number.isInteger(i)&&i>=0&&i<slots.length;
     const escapeText=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-    function stopOwned(i){for(const {source,gain} of loads[i].active){source.onended=null;try{source.stop();}catch{}try{source.disconnect();gain.disconnect();}catch{}}loads[i].active.clear();}
+    function stopOwned(i){const l=loads[i];l.playEpoch++;for(const {source,gain} of l.active){source.onended=null;try{source.stop();}catch{}try{source.disconnect();}catch{}try{gain.disconnect();}catch{}}l.active.clear();}
     function clearOwned(i){const l=loads[i];l.epoch++;l.controller?.abort();stopOwned(i);slots[i].buffer=null;slots[i].customName=null;}
     function getActiveBank() {
       const vibeEl = document.getElementById('vocalVibe');
@@ -198,10 +199,14 @@
 
     window.fireSamplePad = async (idx, when) => {
       if(!validSlot(idx)||window.GrooveSongImport?.ownsTransport?.()||slots[idx].mute||(loads[idx].localMode&&!slots[idx].buffer))return;
-      const run=loads[idx].epoch;
-      if (typeof initAudio === 'function') initAudio();
-      if (typeof ctx !== 'undefined' && ctx && ctx.state === 'suspended') await ctx.resume();
-      if(run!==loads[idx].epoch||window.GrooveSongImport?.ownsTransport?.()||slots[idx].mute||(loads[idx].localMode&&!slots[idx].buffer))return;
+      const l=loads[idx],run=l.epoch,playRun=l.playEpoch;
+      if(l.active.size+l.starting>=MAX_PAD_VOICES)return;
+      l.starting++;
+      try {
+      try{if (typeof initAudio === 'function') initAudio();
+        if (typeof ctx !== 'undefined' && ctx && ctx.state === 'suspended') await ctx.resume();
+      }catch(_){return;}
+      if(run!==l.epoch||playRun!==l.playEpoch||typeof ctx==='undefined'||!ctx||ctx.state!=='running'||window.GrooveSongImport?.ownsTransport?.()||slots[idx].mute||(l.localMode&&!slots[idx].buffer)||l.active.size>=MAX_PAD_VOICES)return;
       const t = when || (typeof ctx !== 'undefined' && ctx ? ctx.currentTime : 0);
       const slot = slots[idx];
       if (!slot.buffer) {
@@ -232,6 +237,7 @@
       const entry={source:srcNode,gain:g};loads[idx].active.add(entry);
       srcNode.onended=()=>{loads[idx].active.delete(entry);try{srcNode.disconnect();g.disconnect();}catch{}};
       try{srcNode.start(t);}catch{loads[idx].active.delete(entry);try{srcNode.disconnect();g.disconnect();}catch{}}
+      } finally { l.starting--; }
     };
 
     window.loadSampleFile = async (idx,input) => {
@@ -256,7 +262,7 @@
     };
     window.clearSampleFile = idx => {if(!validSlot(idx))return;clearOwned(idx);loads[idx].localMode=true;renderSampler();};
     window.useClassicSample = idx => {if(!validSlot(idx))return;clearOwned(idx);loads[idx].localMode=false;renderSampler();};
-    window.GrooveSamplerLocal=Object.freeze({stopAll:()=>{for(let i=0;i<slots.length;i++)stopOwned(i);},hasActive:()=>loads.some(l=>l.active.size>0),hasPending:()=>loads.some(l=>l.pending),clearPortableSources:()=>{for(let i=0;i<slots.length;i++){clearOwned(i);loads[i].localMode=true;}renderSampler();}});
+    window.GrooveSamplerLocal=Object.freeze({stopAll:()=>{for(let i=0;i<slots.length;i++)stopOwned(i);},hasActive:()=>loads.some(l=>l.active.size>0||l.starting>0),hasPending:()=>loads.some(l=>l.pending),clearPortableSources:()=>{for(let i=0;i<slots.length;i++){clearOwned(i);loads[i].localMode=true;}renderSampler();}});
     window.addEventListener('pagehide',()=>{for(let i=0;i<slots.length;i++)clearOwned(i);});
 
     window.toggleSampleStep = (idx, s) => {
@@ -265,12 +271,16 @@
     };
 
     window.updateSampleParam = (idx, key, val) => {
+      if(!validSlot(idx))return;
       slots[idx][key] = val;
+      if(key==='mute'&&slots[idx].mute)stopOwned(idx);
       if (key === 'mute' || key === 'speechOn') renderSampler();
     };
 
     window.toggleSampleMute = (idx) => {
+      if(!validSlot(idx))return;
       slots[idx].mute = !slots[idx].mute;
+      if(slots[idx].mute)stopOwned(idx);
       renderSampler();
     };
 
