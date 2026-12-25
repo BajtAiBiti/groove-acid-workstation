@@ -59,5 +59,7 @@ function write(s,{skipTempo=false}={}){
  if(s.global&&!skipTempo&&typeof restartLoop==='function')restartLoop();
 }
 function apply(s,options={}){if(!validate(s))return false;let backup;try{backup=capture({global:s.global!==null});write(s,options);if(root.GroovePolySamples?.restoreSession)root.GroovePolySamples.restoreSession(polySessionSnapshots.get(s));else root.GroovePolySamples?.clearAll?.();return true;}catch{if(backup){try{write(backup,options);}catch{}}return false;}}
-root.GrooveVoiceState=Object.freeze({capture,validate,apply,format:FORMAT});
+// Portable v1 is deliberately stricter than historical patch/share snapshots.
+function validatePortable(s){return validate(s)&&['drumEdit','drumLibrary','acid','mixer','chord'].every(k=>s[k]!==null);}
+root.GrooveVoiceState=Object.freeze({capture,validate,validatePortable,apply,format:FORMAT});
 })(globalThis);

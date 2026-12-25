@@ -37,7 +37,7 @@ test('pending assignment cancellation blocks another index/load until it settles
 });
 test('actual folder/library UI entry with mocked picker and trusted actions; no source bytes or names in export',async()=>{
  class Node{constructor(t){this.tagName=t;this.children=[];this.events={};this.checked=false;this.value='';this.disabled=false;this.hidden=false;this.files=[];}appendChild(n){this.children.push(n);return n}replaceChildren(...nodes){this.children=nodes}addEventListener(t,fn){this.events[t]=fn}emit(t,trusted=true){return this.events[t]?.({isTrusted:trusted});}remove(){}click(){}}
- const ids='panel folder files authorized index clear export query category eligible lane summary status results previous next page reference reference-ok reference-kind reference-origin match-shortlist match match-cancel match-status match-results'.split(' '),els=Object.fromEntries(ids.map(i=>[i,new Node(i)]));els.category.value='all';els.lane.value='drum:0';els['reference-kind'].value='isolated-drum';
+ const ids='panel folder files authorized index clear export query category eligible lane summary status results previous next page reference reference-ok reference-kind reference-origin match-shortlist match match-cancel match-status match-results adjust-panel adjust-target adjust-tune adjust-decay adjust-level adjust-low adjust-high adjust-run adjust-close adjust-status'.split(' '),els=Object.fromEntries(ids.map(i=>[i,new Node(i)]));els.category.value='all';els.lane.value='drum:0';els['reference-kind'].value='isolated-drum';
  let calls=0,clear=0,token=null,blobText=null,bank=null;
  const root={document:{body:new Node('body'),getElementById:id=>els[id.replace('ga-library-','')],createElement:t=>new Node(t)},GrooveSampleInventory:api,GrooveImportBridge:{canLoad:()=>true},GrooveDrumLibrary:{loadOneShot:async(i,f,o)=>{assert.equal(i,2);assert.equal(f.name,'PrivateHat.wav');assert.equal(o.authorized,true);calls++;token=1;return true;},clearOneShot:()=>{clear++;token=null;},localSourceIdentity:()=>token},GrooveV4:{showBank:b=>bank=b},Blob:class{constructor(parts){blobText=parts.join('');}},URL:{createObjectURL:()=> 'blob:local',revokeObjectURL(){}},setTimeout:f=>f(),addEventListener(){}};
  vm.runInNewContext(fs.readFileSync(__dirname+'/../sample-library-ui.js','utf8'),root);
@@ -58,10 +58,42 @@ test('actual folder/library UI entry with mocked picker and trusted actions; no 
  els.folder.files=[{...mock('PrivateHat.wav'),arrayBuffer:async()=>new ArrayBuffer(512)}];els.folder.emit('change');els.authorized.checked=true;els.authorized.emit('change');els.index.emit('click');
  assert.equal(root.GrooveSampleInventoryUI.useOneFileReference({...sourceRef}),false);
  assert.equal(root.GrooveSampleInventoryUI.useOneFileReference(sourceRef),true);assert.equal(els['reference-ok'].checked,true);assert.equal(els.match.disabled,false);
+ root.GrooveMixer={snapshot:()=>({channels:{ch:{level:100,low:0,high:0}}}),isChannelAudible:()=>true};
+ root.GrooveDrumControls={getVoice:()=>({tune:0,decay:1})};
+ let adjustmentCalls=0;root.GrooveAcidTranscription.inspectAdjustedSampleDescriptors=async(_bytes,o)=>{adjustmentCalls++;assert.equal(o.authorized,true);return {raw:descriptor,before:descriptor,after:descriptor,current:o.current,preview:o.preview,warning:'Dry estimate only'};};
  await els.match.emit('click');assert.equal(describes,1);assert.equal(calls,1);
+ const adjustButton=els['match-results'].children.find(n=>n.tagName==='article').children.find(n=>n.textContent==='Preview lane adjustments');
+ assert(adjustButton);await adjustButton.emit('click',false);assert.equal(adjustmentCalls,0);await adjustButton.emit('click');assert.equal(els['adjust-panel'].hidden,false);
+ els['adjust-level'].value='90';await els['adjust-run'].emit('click');assert.equal(adjustmentCalls,1);assert.match(els['adjust-status'].textContent,/Raw 2.00/);assert.match(els['adjust-status'].textContent,/no values have been applied/);assert.equal(calls,1);assert.match(els['adjust-status'].textContent,/Candidate with captured lane parameters/);assert.match(els['adjust-status'].textContent,/level 90%/);els['adjust-level'].value='91';els['adjust-level'].emit('input');assert.equal(els['adjust-status'].textContent,'Preview settings changed; compare again.');
+ root.GrooveMixer.snapshot=()=>({channels:{ch:{level:99,low:0,high:0}}});await els['adjust-run'].emit('click');assert.equal(adjustmentCalls,1);assert.match(els['adjust-status'].textContent,/changed/);
+
  let matchButton=els['match-results'].children.find(n=>n.tagName==='article').children.at(-1);assert.match(matchButton.textContent,/Clear source grid/);
  await matchButton.emit('click');assert.equal(sourceClears,0);assert.equal(calls,1);assert.equal(confirms,1);
  sourceState='playing';confirm=true;await matchButton.emit('click');assert.equal(sourceClears,0);assert.equal(calls,1);assert.equal(confirms,1);
  sourceState='ready';confirm=true;await matchButton.emit('click');await new Promise(r=>setImmediate(r));assert.equal(sourceClears,1);assert.equal(calls,2);assert.equal(els['match-results'].children.length,0);
 
+});
+
+test('on-demand WAV compatibility rejects before selection/payload, no automatic bulk scans; next shortlist skips known incompatible',async()=>{
+ let checks=0,loads=0,fullReads=0,describes=0;const good={...mock('ok.wav'),arrayBuffer:async()=>{fullReads++;return new ArrayBuffer(512)}},bad={...mock('bad.wav'),arrayBuffer:async()=>{assert.fail('incompatible WAV payload must not be read')}};
+ const c=api.createSession({canLoad:()=>true,canMatch:()=>true,preflightWav:async(f,o)=>{checks++;assert.equal(o.authorized,true);if(f===bad)throw Error('Unsupported WAV channel count: choose mono or stereo.');return {status:'compatible-header',format:'PCM 24-bit',channels:1,rate:44100,duration:.2};},load:async()=>{loads++;return true},clear(){},describe:async()=>{describes++;return {status:'measured'}},rank:(_r,cs)=>({results:cs.map(x=>({id:x.id,status:'measured'}))}),validateDescriptor:()=>true});
+ c.index([bad,good],{authorized:true});assert.equal(checks,0);assert.equal(c.state().headersChecked,0);let rows=c.search().items;const b=rows.find(x=>x.name==='bad.wav'),g=rows.find(x=>x.name==='ok.wav');const r=await c.checkHeader(b.id,true);assert.equal(r.status,'incompatible');assert.match(r.reason,/channel count/);assert.equal(checks,1);assert.equal(c.search().items[0].eligible,false);assert.deepEqual(c.search({eligibleOnly:true}).items.map(x=>x.id),[g.id]);await assert.rejects(c.assign(b.id,'drum',0,true),/channel count/);assert.equal(loads,0);await c.assign(g.id,'drum',0,true);assert.equal(loads,1);assert.equal(fullReads,0);assert.equal(c.state().headersIncompatible,1);
+ c.revoke();c.index([bad,good],{authorized:true});rows=c.search().items;const out=await c.match(null,rows.map(x=>x.id),{authorized:true,sourceKind:'isolated-drum',referenceDescriptor:{status:'measured'}});assert.equal(out.skipped.length,1);assert.match(out.skipped[0].reason,/channel count/);assert.equal(out.results.length,1);assert.equal(fullReads,1);assert.equal(describes,1);assert.equal(c.search({eligibleOnly:true}).items.length,1);
+});
+test('revoked pending WAV header cannot publish or clear an unrelated previous lane source',async()=>{
+ let finish,clears=0,loads=0,signal;const file=mock('hat.wav');const c=api.createSession({canLoad:()=>true,preflightWav:(_f,o)=>{signal=o.signal;return new Promise(r=>finish=r)},load:async()=>{loads++;return true},clear:()=>clears++});
+ c.index([file],{authorized:true});const p=c.assign(c.search().items[0].id,'drum',0,true);assert.equal(c.state().pending,true);c.revoke();assert.equal(signal.aborted,true);finish({status:'compatible-header'});assert.equal(await p,false);assert.equal(loads,0);assert.equal(clears,0);assert.equal(c.state().headersChecked,0);
+});
+
+test('dry adjustment reads only authorized selected bytes and discards transport drift',async()=>{
+ let stopped=true,reads=0,estimates=0,ranks=0;
+ const ref={status:'measured'},file={...mock('kick.mp3'),arrayBuffer:async()=>{reads++;return new ArrayBuffer(512)}};
+ const c=api.createSession({canMatch:()=>stopped,validateDescriptor:r=>r===ref,
+ adjustDescribe:async(_b,o)=>{estimates++;assert.equal(o.authorized,true);return {raw:ref,before:ref,after:ref,current:o.current,preview:o.preview,warning:'dry'};},
+ rank:(_r,cs)=>{ranks++;assert.deepEqual(cs.map(x=>x.id),['raw','before','after']);return {results:cs};}});
+ c.index([file],{authorized:true});const id=c.search().items[0].id,opts={authorized:true,sourceKind:'mixed',current:{level:100},preview:{level:80}};
+ await assert.rejects(c.adjust(id,ref,{...opts,authorized:false}),/authoriz/i);await assert.rejects(c.adjust(id,{},opts),/issued/);assert.equal(reads,0);
+ const res=await c.adjust(id,ref,opts);assert.equal(res.preview.level,80);assert.equal(reads,1);assert.equal(estimates,1);assert.equal(ranks,1);
+ file.arrayBuffer=async()=>{reads++;stopped=false;return new ArrayBuffer(512)};
+ assert.equal(await c.adjust(id,ref,opts),null);assert.equal(reads,2);assert.equal(estimates,1);assert.equal(ranks,1);
 });

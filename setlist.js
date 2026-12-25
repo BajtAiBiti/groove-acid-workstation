@@ -104,7 +104,7 @@
   // Never write mirrored controls or guess what an old position-based key
   // referred to. Stable keys follow actual instrument/lane identity.
   function snapshotControlKey(el) {
-    if (el.id === 'setlist-name-input' || el.closest('#v2-command-center,#mobile-live-console,#drumVoiceEditor,#song-inspection,#ga-import-panel,#ga-match-panel,#ga-drum-blocks,#v3-tutorial-dialog,#v4-sound-library,#ga-library-panel')) return null;
+    if (el.id === 'setlist-name-input' || el.closest('#v2-command-center,#mobile-live-console,#drumVoiceEditor,#song-inspection,#ga-import-panel,#ga-match-panel,#ga-drum-blocks,#v3-tutorial-dialog,#v4-sound-library,#ga-library-panel,#ga-project-panel')) return null;
     const explicit = el.id || el.name || el.getAttribute('data-param');
     if (explicit) return /^ctrl_\d+$/.test(explicit) ? null : explicit;
     const lane = el.closest('.deuclid-row'), ctrl = el.dataset?.ctrl;
@@ -172,6 +172,7 @@
   function recallSnapshot(id) {
     const snap = snapshots.find((s) => s.id === id);
     if (!snap) return;
+    if(snap.portableUnavailable){alert('Legacy setlist entry restored as metadata only. Store a new supported snapshot to recall it.');return;}
     if(Object.hasOwn(snap,'voiceState')){if(!window.GrooveVoiceState?.apply(snap.voiceState,{skipTempo:true})){alert('Cannot load snapshot. Current settings unchanged.');return;}if(snap.pattern)window.GrooveScenes?.activateLabel?.(snap.pattern);activeSnapshotId=snap.id;renderList();if(typeof snap.bpm==='number'&&snap.bpm>20)rampBPMTo(snap.bpm,rampSeconds);return;}
     activeSnapshotId = snap.id;
     renderList();
@@ -433,7 +434,7 @@
     grid.innerHTML = snapshots
       .map((s, i) => {
         const isCurrent = s.id === activeSnapshotId;
-        const scopeBadge=s.voiceState?' • Voice & pattern only':'';
+        const scopeBadge=s.portableUnavailable?' • Metadata only, cannot recall':s.voiceState?' • Voice & pattern only':'';
         const patBadge = s.pattern ? ` • PAT ${s.pattern}` : '';
         return `
           <div class="setlist-card ${isCurrent ? 'is-current' : ''}" data-snap-id="${s.id}" title="Click to load & ramp BPM">
@@ -547,7 +548,39 @@
     init();
   }
 
+
+  const projectStopped=()=>window.GrooveImportBridge?.canLoad?.()===true&&!window.GrooveSongImport?.ownsTransport?.()&&!window.GrooveOneFile?.ownsTransport?.()&&!rampRafId;
+  const idValid=x=>typeof x==='string'&&/^[A-Za-z0-9_-]{1,80}$/.test(x);
+  function validatePortable(p){
+    if(!p||typeof p!=='object'||Array.isArray(p)||Object.keys(p).length!==3||!['entries','activeId','rampSeconds'].every(k=>Object.hasOwn(p,k))||!Array.isArray(p.entries)||p.entries.length>128||![0,2,4,8].includes(p.rampSeconds))return false;
+    const seen=new Set();
+    for(const e of p.entries){
+      if(!e||typeof e!=='object'||Array.isArray(e)||Object.keys(e).length!==5||!['id','name','bpm','pattern','voiceState'].every(k=>Object.hasOwn(e,k))||!idValid(e.id)||seen.has(e.id)||typeof e.name!=='string'||e.name.length<1||e.name.length>120||!Number.isFinite(e.bpm)||e.bpm<20||e.bpm>300||!(e.pattern===null||typeof e.pattern==='string'&&/^[A-H]$/.test(e.pattern))||!(e.voiceState===null||e.voiceState?.global!==null&&window.GrooveVoiceState?.validatePortable?.(e.voiceState)===true))return false;
+      if(e.voiceState&&Math.round(e.voiceState.global.bpm)!==Math.round(e.bpm))return false;
+      seen.add(e.id);
+    }
+    return p.activeId===null||seen.has(p.activeId);
+  }
+  function portableSnapshot(){
+    if(snapshots.length>128)throw Error('Setlist exceeds 128 entries; reduce it before portable export.');
+    const entries=snapshots.map((s,i)=>{
+      if(!idValid(s.id)||typeof s.name!=='string'||s.name.length<1||s.name.length>120||!Number.isFinite(s.bpm)||s.bpm<20||s.bpm>300)throw Error('Setlist entry '+(i+1)+' metadata is outside portable bounds.');
+      if(s.voiceState&&(s.voiceState.global===null||!window.GrooveVoiceState?.validatePortable?.(s.voiceState)))throw Error('Setlist entry '+(i+1)+' has unsupported voice state.');
+      return {id:s.id,name:s.name,bpm:s.bpm,pattern:typeof s.pattern==='string'&&/^[A-H]$/.test(s.pattern)?s.pattern:null,voiceState:s.voiceState?JSON.parse(JSON.stringify(s.voiceState)):null};
+    });
+    const result={entries,activeId:entries.some(e=>e.id===activeSnapshotId)?activeSnapshotId:null,rampSeconds};
+    if(!validatePortable(result))throw Error('Setlist metadata is outside portable project bounds.');
+    return result;
+  }
+  function replacePortable(p){
+    if(!projectStopped()||!validatePortable(p))return false;
+    const copy=JSON.parse(JSON.stringify(p));snapshots=copy.entries.map(e=>({id:e.id,name:e.name,bpm:e.bpm,pattern:e.pattern,hash:'',controlsVersion:3,controls:{},deepState:null,...(e.voiceState?{voiceState:e.voiceState}:{portableUnavailable:true})}));
+    activeSnapshotId=copy.activeId;rampSeconds=copy.rampSeconds;
+    document.querySelectorAll('.setlist-ramp-btn').forEach(b=>b.classList.toggle('is-active',Number(b.getAttribute('data-ramp'))===rampSeconds));
+    saveToStorage();renderList();return true;
+  }
   window.SetlistManager = {
+    portableSnapshot,validatePortable,replacePortable,isRamping:()=>!!rampRafId,
     capture: captureSnapshot,
     recall: recallSnapshot,
     rampBPM: rampBPMTo,

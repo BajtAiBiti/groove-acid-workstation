@@ -329,3 +329,41 @@
     padding:8px;
   }
 }
+
+/* V4.5: compact stable single-column masthead, append after wide-console styles.
+   Keep native transport controls, tutorial access and existing sticky/drawer rules. */
+.v4-shell-active #workstation-console {gap:5px;padding:7px 9px;}
+.v4-shell-active #workstation-console .machine-brand {padding:4px 8px;gap:8px;min-height:0;}
+.v4-shell-active .machine-brand .machine-kicker,
+.v4-shell-active .machine-brand p,
+.v4-shell-active .machine-brand .machine-plate {display:none;} /* duplicate decoration; H1 retains version */
+.v4-shell-active .machine-brand .machine-mark {width:50px;height:44px;font-size:21px;}
+.v4-shell-active .machine-brand h1 {margin:0;font-size:clamp(24px,2.1vw,34px);line-height:1.12;}
+.v4-shell-active .machine-brand h1 small {font-size:clamp(16px,1.3vw,20px);}
+.v4-shell-active #v4-bank-nav {padding:4px;gap:5px;}
+.v4-shell-active #v4-bank-nav button {font-size:16px!important;min-height:44px;padding:5px 9px;}
+.v4-shell-active #v4-bank-status {font-size:15px;margin:0;}
+.v4-shell-active #workstation-console .transport {padding:5px;gap:6px;}
+.v4-shell-active #workstation-console .transport .control {min-height:44px;padding:3px 6px;font-size:16px!important;}
+.v4-shell-active #workstation-console .transport .control span[id],
+.v4-shell-active #workstation-console #bpmVal,.v4-shell-active #workstation-console #swingVal {font-size:16px!important;}
+.v4-shell-active #workstation-console #workstation-tabs {padding:2px;gap:5px;}
+.v4-shell-active #workstation-console #workstation-tabs button {font-size:16px!important;min-height:44px;}
+.v4-shell-active #workstation-console #workstation-tabs button small {display:none;} /* repeated descriptive subtitle, not button label */
+.v4-shell-active #v3-tutorial-context {min-height:44px;font-size:16px!important;}
+.v4-shell-active #v2-workspace {padding:4px 8px;}
+.v4-shell-active #v2-workspace .v2-workspace-directory>summary {font-size:16px!important;min-height:44px;box-sizing:border-box;display:list-item;padding:10px 3px;}
+.v4-shell-active #v2-workspace .v3-tutorial-trigger,.v4-shell-active #v2-command-center .v3-tutorial-trigger {font-size:15px!important;min-height:44px;}
+.v4-shell-active #v2-workspace .v2-workspace-directory:not([open])~.v2-workspace-status:empty {display:none;}
+.v4-shell-active #tab-drums .module-title {margin:0;}
+.v4-shell-active #tab-drums .module-title h2 {margin:0;font-size:clamp(22px,1.6vw,29px);}
+@media (min-width:1200px) {
+  .v4-shell-active #v4-bank-status {flex:1 1 190px;text-align:right;}
+}
+@media (max-width:760px) {
+  .v4-shell-active #workstation-console {padding:5px 7px;gap:4px;}
+  .v4-shell-active .machine-brand .machine-mark {width:42px;height:42px;font-size:19px;}
+  .v4-shell-active .machine-brand h1 {font-size:24px;}
+  .v4-shell-active #workstation-console .transport .control {font-size:15px!important;}
+  .v4-shell-active #v4-bank-nav button {font-size:15px!important;}
+}

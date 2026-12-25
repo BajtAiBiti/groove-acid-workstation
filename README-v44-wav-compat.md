@@ -1,0 +1,9 @@
+# Local WAV compatibility / header checks
+
+The main local Inspect, Import, Sample Library, one-shot assignment and descriptor matcher accept standard little-endian RIFF/WAVE PCM integer 8/16/24/32-bit and IEEE float32, including verified WAVE_FORMAT_EXTENSIBLE PCM/float GUIDs with consistent valid bits, channel masks and block alignment. Mono/stereo 16–48 kHz only. Unsupported encodings, unsupported channels/rates, invalid chunk boundaries, malformed padding, out-of-range/nonfinite float samples and missing/incomplete source frames are rejected with a reason. No resampling or source reconstruction is performed. Full-source limits stay at 600 s/128 MiB WAV/256 MiB decoded; local one-shots remain 3 s/2 MiB encoded and decoded.
+
+Sample Library still indexes only filename metadata. Choose **Check WAV header (no audio decode)** on any metadata-eligible WAV to read bounded RIFF/chunk/format header slices only; no data payload is opened. Results report format, sample rate, channels and duration, or incompatibility reason. A compatible header is not a guarantee of valid payload. Loading a selected WAV and comparing selected shortlist WAVs preflight the header first. Known header-incompatible entries are excluded from later eligible shortlists; skipped items have a reason. No automatic 3,554-file payload scan, upload, or audio playback. MP3 retains native browser decode and existing limits.
+
+Where supported, authorized WAV playback buffers are created by copying their existing PCM samples into the native browser AudioBuffer, without rendering, synthesis or starting audio; otherwise the prior native file-decoder path remains. A separate legacy short Learn/reference tool retains its explicitly labeled 16-bit WAV limit.
+
+QA uses only header fixtures, zero/inert numeric PCM and mocked browser buffer APIs. The actual eight WAVs from the user's library were not accessed, so their formats and real browser compatibility are not confirmed.

@@ -12,7 +12,7 @@ function silentWav(count=8192,rate=16000,channels=1){
 test('authorization must be explicit, malformed and unsupported input fails closed',async()=>{
   await assert.rejects(api.inspectWav(silentWav()),/Confirm/);
   assert.throws(()=>api.readWav(new ArrayBuffer(44)),/RIFF/);
-  const a=silentWav();new DataView(a).setUint16(34,24,true);assert.throws(()=>api.readWav(a),/16-bit/);
+  const a=silentWav();new DataView(a).setUint16(34,24,true);assert.throws(()=>api.readWav(a),/alignment/);
   const b=silentWav();new DataView(b).setUint32(40,b.byteLength,true);assert.throws(()=>api.readWav(b),/Truncated/);
 });
 test('silent samples only produce silence and incomplete windows, no candidates',async()=>{

@@ -96,6 +96,11 @@
 
     // app.js reads getCustomAbacType directly for both transport and MIDI export.
 
+    window.GrooveABAC=Object.freeze({
+      portableSnapshot:()=>seq.slice(),
+      validatePortable:p=>Array.isArray(p)&&p.length===8&&Array.from(p).every(v=>TYPES.includes(v)),
+      replacePortable(p){if(window.GrooveImportBridge?.canLoad?.()!==true||window.GrooveSongImport?.ownsTransport?.()||window.GrooveOneFile?.ownsTransport?.()||!Array.isArray(p)||p.length!==8||!Array.from(p).every(v=>TYPES.includes(v)))return false;seq=p.slice();saveSeq();window.renderAbac();return true;}
+    });
     loadSeq();
     window.renderAbac();
   }

@@ -7,26 +7,72 @@ const LIMITS=Object.freeze({bytes:128*1024*1024,mp3Bytes:32*1024*1024,seconds:60
 const issuedReports=new WeakSet(),issuedBuffers=new WeakMap();
 const UNK=()=>({status:'unknown',confidence:0});
 const clamp=x=>Math.max(0,Math.min(1,x));
+const WAV_CHUNKS=128;
+const WAV_GUID_SUFFIX=[0x00,0x00,0x10,0x00,0x80,0x00,0x00,0xaa,0x00,0x38,0x9b,0x71];
+const wavText=(d,i)=>String.fromCharCode(d.getUint8(i),d.getUint8(i+1),d.getUint8(i+2),d.getUint8(i+3));
+function riffEnd(d,size){
+ if(d.byteLength<12||wavText(d,0)!=='RIFF'||wavText(d,8)!=='WAVE')throw Error('Unsupported WAV container: only little-endian RIFF/WAVE is supported.');
+ const end=d.getUint32(4,true)+8;if(end<44||end>size)throw Error('Truncated RIFF/WAVE container.');return end;
+}
+function wavFormat(d,n){
+ if(n<16||d.byteLength<16)throw Error('Invalid WAV format chunk.');
+ const containerFormat=d.getUint16(0,true),channels=d.getUint16(2,true),rate=d.getUint32(4,true),byteRate=d.getUint32(8,true),align=d.getUint16(12,true),bits=d.getUint16(14,true);
+ let format=containerFormat,validBits=bits,channelMask=0;
+ if(containerFormat===65534){
+  if(n<40||d.byteLength<40||d.getUint16(16,true)<22||n!==18+d.getUint16(16,true))throw Error('Invalid WAVE_FORMAT_EXTENSIBLE format size.');
+  validBits=d.getUint16(18,true);channelMask=d.getUint32(20,true);format=d.getUint32(24,true);
+  if(![1,3].includes(format)||!WAV_GUID_SUFFIX.every((v,i)=>d.getUint8(28+i)===v))throw Error('Unsupported WAVE_FORMAT_EXTENSIBLE subformat GUID: PCM integer or IEEE float only.');
+  if(channelMask!==0&&(channelMask.toString(2).replace(/0/g,'').length!==channels))throw Error('WAV channel mask disagrees with channel count.');
+ }else if(![1,3].includes(format))throw Error('Unsupported WAV encoding: PCM integer or IEEE float32 only.');
+ else if(!(n===16||(n===18&&d.byteLength>=18&&d.getUint16(16,true)===0)))throw Error('Invalid PCM/IEEE WAV format size.');
+ if(![1,2].includes(channels))throw Error('Unsupported WAV channel count: choose mono or stereo.');
+ if(rate<16000||rate>48000)throw Error('Unsupported WAV sample rate: use 16–48 kHz.');
+ if(format===1&&(![8,16,24,32].includes(bits)||validBits<1||validBits>bits)||format===3&&(bits!==32||validBits!==32))throw Error('Unsupported WAV depth: PCM integer 8/16/24/32-bit or IEEE float32 only.');
+ if(align!==channels*(bits/8)||byteRate!==rate*align)throw Error('Invalid WAV block alignment or byte rate.');
+ return {format,containerFormat,channels,rate,byteRate,align,bits,validBits,channelMask,formatLabel:(format===3?'IEEE float32':'PCM '+bits+'-bit'+(validBits!==bits?' ('+validBits+' valid bits)':''))+(containerFormat===65534?' extensible':'')};
+}
+function wavData(fmt,data){
+ if(!fmt||!data)throw Error('WAV is missing a format or data chunk.');
+ if(!data.n||data.n%fmt.align)throw Error('Empty or incomplete WAV sample frame.');
+ const count=data.n/fmt.align,duration=count/fmt.rate;
+ if(duration>LIMITS.seconds||Math.ceil(count/LIMITS.hop)>LIMITS.frames)throw Error('File exceeds the analysis duration limit.');
+ if(count*fmt.channels*4>256*1024*1024)throw Error('Decoded WAV exceeds the memory limit.');
+ return {...fmt,duration,count,dataOffset:data.off,dataBytes:data.n};
+}
+function wavSample(d,m,i,ch){
+ if(!Number.isInteger(i)||i<0||i>=m.count||!Number.isInteger(ch)||ch<0||ch>=m.channels)throw Error('WAV sample index outside source.');
+ const p=m.dataOffset+i*m.align+ch*m.bits/8;
+ if(m.format===3){const v=d.getFloat32(p,true);if(!Number.isFinite(v)||Math.abs(v)>4)throw Error('Invalid or over-range IEEE float WAV sample.');return v;}
+ let raw;if(m.bits===8)raw=d.getUint8(p)-128;else if(m.bits===16)raw=d.getInt16(p,true);else if(m.bits===24){raw=d.getUint8(p)|d.getUint8(p+1)<<8|d.getUint8(p+2)<<16;if(raw&0x800000)raw-=0x1000000;}else raw=d.getInt32(p,true);
+ if(m.validBits<m.bits&&raw%(2**(m.bits-m.validBits))!==0)throw Error('Non-zero padding bits in extensible PCM WAV sample.');
+ return raw/2**(m.bits-1);
+}
 function readWav(bytes){
-  if(!(bytes instanceof ArrayBuffer)||bytes.byteLength<44||bytes.byteLength>LIMITS.bytes)throw Error('Choose a PCM WAV up to 128 MiB.');
-  const d=new DataView(bytes),str=i=>String.fromCharCode(...new Uint8Array(bytes,i,4));
-  if(str(0)!=='RIFF'||str(8)!=='WAVE')throw Error('Only RIFF PCM WAV is supported.');
-  const end=d.getUint32(4,true)+8;if(end<44||end>bytes.byteLength)throw Error('Truncated RIFF.');
-  let fmt,data;
-  for(let p=12;p<end;){
-    if(end-p<8)throw Error('Truncated WAV chunk header.');
-    const id=str(p),n=d.getUint32(p+4,true),off=p+8,stop=off+n;
-    if(stop>end||stop+(n%2)>end)throw Error('Truncated WAV chunk.');
-    if(id==='fmt '){
-      if(n<16||fmt)throw Error('Invalid WAV format chunk.');
-      fmt={format:d.getUint16(off,true),channels:d.getUint16(off+2,true),rate:d.getUint32(off+4,true),byteRate:d.getUint32(off+8,true),align:d.getUint16(off+12,true),bits:d.getUint16(off+14,true)};
-    }else if(id==='data'){if(data)throw Error('Multiple sample chunks are unsupported.');data={off,n};}
-    p=stop+(n%2);
-  }
-  if(!fmt||!data||fmt.format!==1||fmt.bits!==16||![1,2].includes(fmt.channels)||fmt.rate<16000||fmt.rate>48000||fmt.align!==fmt.channels*2||fmt.byteRate!==fmt.rate*fmt.align||!data.n||data.n%fmt.align)throw Error('Only mono/stereo 16-bit PCM, 16–48 kHz is supported.');
-  const count=data.n/fmt.align,duration=count/fmt.rate;
-  if(duration>LIMITS.seconds||Math.ceil(count/LIMITS.hop)>LIMITS.frames)throw Error('File exceeds the analysis duration limit.');
-  return {...fmt,duration,count,sample(i,ch){return d.getInt16(data.off+i*fmt.align+ch*2,true)/32768;}};
+ if(!(bytes instanceof ArrayBuffer)||bytes.byteLength<44||bytes.byteLength>LIMITS.bytes)throw Error('Choose a RIFF WAV up to 128 MiB.');
+ const d=new DataView(bytes),end=riffEnd(d,bytes.byteLength);let fmt,data,chunks=0;
+ for(let p=12;p<end;){
+  if(++chunks>WAV_CHUNKS)throw Error('WAV has too many chunks; bounded header preflight stopped.');
+  if(end-p<8)throw Error('Truncated WAV chunk header.');
+  const id=wavText(d,p),n=d.getUint32(p+4,true),off=p+8,stop=off+n;if(stop>end||stop+(n%2)>end)throw Error('Truncated WAV chunk.');
+  if(id==='fmt '){if(fmt)throw Error('Multiple WAV format chunks.');fmt=wavFormat(new DataView(bytes,off,Math.min(n,40)),n);}
+  else if(id==='data'){if(data)throw Error('Multiple sample chunks are unsupported.');data={off,n};}
+  p=stop+(n%2);
+ }
+ const meta=wavData(fmt,data);return {...meta,sample:(i,ch)=>wavSample(d,meta,i,ch)};
+}
+// Explicit, bounded local File.slice header check. Never read a data payload,
+// never start a decoder, and never inspect every indexed library entry.
+async function preflightWavFile(file,{authorized=false,oneShot=true,signal}={}){
+ if(authorized!==true)throw Error('Confirm authorization for the selected WAV header.');
+ const max=oneShot?2*1024*1024:LIMITS.bytes;if(!file||!Number.isInteger(file.size)||file.size<44||file.size>max||typeof file.slice!=='function')throw Error('Selected WAV is outside file size limits or header slicing unavailable.');
+ let reads=0,bytesRead=0;
+ const read=async(off,n)=>{abortCheck(signal);if(off<0||n<1||n>40||off+n>file.size||++reads>WAV_CHUNKS+2)throw Error('WAV header check exceeded bounds.');const bytes=await file.slice(off,off+n).arrayBuffer();abortCheck(signal);if(!(bytes instanceof ArrayBuffer)||bytes.byteLength!==n)throw Error('Truncated or changed WAV header.');bytesRead+=n;return new DataView(bytes);};
+ const end=riffEnd(await read(0,12),file.size);let fmt,data,chunks=0;
+ for(let p=12;p<end;){if(++chunks>WAV_CHUNKS)throw Error('WAV has too many chunks; bounded header preflight stopped.');if(end-p<8)throw Error('Truncated WAV chunk header.');const d=await read(p,8),id=wavText(d,0),n=d.getUint32(4,true),off=p+8,stop=off+n;if(stop>end||stop+(n%2)>end)throw Error('Truncated WAV chunk.');
+  if(id==='fmt '){if(fmt||n<16)throw Error('Invalid or multiple WAV format chunks.');fmt=wavFormat(await read(off,Math.min(n,40)),n);}else if(id==='data'){if(data)throw Error('Multiple sample chunks are unsupported.');data={off,n};}p=stop+(n%2);
+ }
+ const m=wavData(fmt,data);if(oneShot&&(m.duration>3||m.count*m.channels*4>2*1024*1024))throw Error(m.duration>3?'WAV duration exceeds three-second one-shot limit.':'Decoded WAV exceeds 2 MiB one-shot memory limit.');
+ return Object.freeze({status:'compatible-header',format:m.formatLabel,channels:m.channels,rate:m.rate,bits:m.bits,validBits:m.validBits,duration:m.duration,decodedBytes:m.count*m.channels*4,headerBytesRead:bytesRead,warning:'Header only; payload validity and browser/device memory are checked when loading.'});
 }
 
 function readMp3(bytes){
@@ -125,14 +171,25 @@ async function decodeSource(bytes,{format,authorized=false,instrumental=false,si
   let pcm;
   if(format==='mp3')pcm=(await decodeMp3(copy,meta,signal)).buffer;
   else {
-    const C=globalThis.OfflineAudioContext||globalThis.webkitOfflineAudioContext;
-    if(typeof C!=='function')throw Error('Local WAV decoding unavailable.');
-    try{
-      const ctx=new C(meta.channels,1,meta.rate),end=new DataView(copy).getUint32(4,true)+8;
-      pcm=await ctx.decodeAudioData(copy.slice(0,end));
-    }catch(_){abortCheck(signal);throw Error('This browser could not decode the selected WAV.');}
-    abortCheck(signal);
-    if(!pcm||pcm.length!==meta.count||pcm.numberOfChannels!==meta.channels||pcm.sampleRate!==meta.rate)throw Error('Decoded WAV differs from its inspected framing.');
+    // Copy the original decoded PCM samples into a browser AudioBuffer. This
+    // is decoding existing source bytes (no graph, rendering, or synthesis).
+    // Older runtimes without AudioBuffer construction retain native WAV decode.
+    const A=globalThis.AudioBuffer;
+    if(typeof A==='function'){
+      try{pcm=new A({numberOfChannels:meta.channels,length:meta.count,sampleRate:meta.rate});}catch(_){throw Error('Browser could not allocate the decoded WAV buffer.');}
+      if(!pcm||pcm.length!==meta.count||pcm.numberOfChannels!==meta.channels||pcm.sampleRate!==meta.rate)throw Error('Decoded WAV buffer differs from inspected framing.');
+      for(let ch=0;ch<meta.channels;ch++){
+        const out=pcm.getChannelData(ch);if(!(out instanceof Float32Array)||out.length!==meta.count)throw Error('Invalid decoded WAV channel.');
+        for(let i=0;i<meta.count;i++){out[i]=meta.sample(i,ch);if(i%262144===0){abortCheck(signal);await new Promise(r=>setTimeout(r,0));}}
+      }
+    }else{
+      const C=globalThis.OfflineAudioContext||globalThis.webkitOfflineAudioContext;if(typeof C!=='function')throw Error('Local WAV decoding unavailable.');
+      // Validate raw float/padding samples too, so a native decoder cannot
+      // silently sanitize malformed values before the postflight checks.
+      if(meta.format===3||meta.validBits<meta.bits)for(let ch=0;ch<meta.channels;ch++)for(let i=0;i<meta.count;i++){meta.sample(i,ch);if(i%262144===0){abortCheck(signal);await new Promise(r=>setTimeout(r,0));}}
+      try{const ctx=new C(meta.channels,1,meta.rate),end=new DataView(copy).getUint32(4,true)+8;pcm=await ctx.decodeAudioData(copy.slice(0,end));}catch(_){abortCheck(signal);throw Error('This browser could not decode the selected WAV format.');}
+      abortCheck(signal);if(!pcm||pcm.length!==meta.count||pcm.numberOfChannels!==meta.channels||pcm.sampleRate!==meta.rate)throw Error('Decoded WAV differs from its inspected framing.');
+    }
   }
   abortCheck(signal);
   if(pcm.length*pcm.numberOfChannels*4>maxDecodedBytes||pcm.length/pcm.sampleRate>LIMITS.seconds)throw Error('Decoded source exceeds allowed bounds.');
@@ -321,7 +378,7 @@ async function inspectSampleDescriptor(bytes,{format,authorized=false,signal}={}
   return measureClipPcm(pcm,signal);
  });
 }
-async function measureClipPcm(pcm,signal){
+async function measureClipPcm(pcm,signal,estimated=false){
   let energy=0,peak=0;const quarter=[0,0,0,0],bands=[0,0,0],N=LIMITS.fft,re=new Float64Array(N),im=new Float64Array(N);let centroidNum=0,centroidDen=0;
   // Measure only the actual sample positions. Zero fill scratch FFT arrays mathematically;
   // this is not padded source audio and is never rendered or returned.
@@ -344,9 +401,15 @@ async function measureClipPcm(pcm,signal){
   const result=Object.freeze({format:'groove-sample-descriptor-v1',status:measured?'measured':'unknown',duration:pcm.duration,rms,peak,
    bandShares:measured?Object.freeze(bands.map(x=>x/total)):null,quarterEnergy:measured&&energy>0?Object.freeze(quarter.map(x=>x/energy)):null,
    centroidHz:measured&&centroidDen>0?centroidNum/centroidDen:null,
-   reason:measured?'Actual clip scalar measurements, not instrument identity or isolated part.':'Silence or insufficient spectral evidence.'});
+   reason:measured?(estimated?'Estimated dry adjusted source scalar measurements; not a rendered or measured acoustic match.':'Actual clip scalar measurements, not instrument identity or isolated part.'):(estimated?'Estimated dry source silence or insufficient spectral evidence.':'Silence or insufficient spectral evidence.')});
   issuedDescriptors.add(result);return result;
 }
+/* Deterministic scalar-only estimate of bounded native one-shot settings.
+   No rendered waveform, audio device, or original-note reconstruction. */
+function adjustmentParams(p){if(!p||!['drum','poly'].includes(p.kind)||typeof p.audible!=='boolean'||!Number.isInteger(p.tune)||p.tune< -12||p.tune>12||!Number.isFinite(p.decay)||p.decay<.5||p.decay>2||!Number.isFinite(p.velocity)||p.velocity<0||p.velocity>1||!Number.isFinite(p.level)||p.level<0||p.level>130||!Number.isFinite(p.low)||Math.abs(p.low)>9||!Number.isFinite(p.high)||Math.abs(p.high)>9||(p.kind==='poly'&&(p.tune!==0||p.decay!==1||p.velocity!==.5)))throw Error('Use bounded native one-shot settings.');return Object.freeze({kind:p.kind,audible:p.audible,tune:p.tune,decay:p.decay,velocity:p.velocity,level:p.level,low:p.low,high:p.high});}
+function shelfCoefficients(rate,hz,db,high){const A=10**(db/40),w=2*Math.PI*hz/rate,c=Math.cos(w),s=Math.sin(w),beta=Math.SQRT2*Math.sqrt(A)*s;const f=high?[A*((A+1)+(A-1)*c+beta),-2*A*((A-1)+(A+1)*c),A*((A+1)+(A-1)*c-beta),(A+1)-(A-1)*c+beta,2*((A-1)-(A+1)*c),(A+1)-(A-1)*c-beta]:[A*((A+1)-(A-1)*c+beta),2*A*((A-1)-(A+1)*c),A*((A+1)-(A-1)*c-beta),(A+1)+(A-1)*c+beta,-2*((A-1)+(A+1)*c),(A+1)+(A-1)*c-beta];return [f[0]/f[3],f[1]/f[3],f[2]/f[3],f[4]/f[3],f[5]/f[3]];}
+function dryEstimatePcm(pcm,p){const ratio=2**(p.tune/12),used=Math.max(1,Math.min(pcm.count,Math.floor(pcm.count*p.decay))),count=Math.max(1,Math.floor(used/ratio)),duration=count/pcm.rate,amp=(p.audible?p.level/100:0)*p.velocity;const cs=[shelfCoefficients(pcm.rate,120,p.low,false),shelfCoefficients(pcm.rate,4500,p.high,true)],state=Array.from({length:pcm.channels},()=>({next:0,filters:[[0,0],[0,0]]}));return {count,rate:pcm.rate,channels:pcm.channels,duration,sample(i,ch){const st=state[ch];if(i!==st.next++)throw Error('Nonsequential scalar measurement.');const x=i*ratio,j=Math.min(used-1,Math.floor(x)),k=Math.min(used-1,j+1);let v=(pcm.sample(j,ch)+(pcm.sample(k,ch)-pcm.sample(j,ch))*(x-Math.floor(x)))*amp;if(p.kind==='drum')v*=Math.min(1,Math.max(0,(duration-i/pcm.rate)/.008));for(let n=0;n<2;n++){const q=cs[n],z=st.filters[n],y=q[0]*v+z[0];z[0]=q[1]*v-q[3]*y+z[1];z[1]=q[2]*v-q[4]*y;v=y;}if(!Number.isFinite(v))throw Error('Invalid estimated sample measurement.');return v;}};}
+async function inspectAdjustedSampleDescriptors(bytes,{format,authorized=false,current,preview,signal}={}){const a=adjustmentParams(current),b=adjustmentParams(preview);if(a.kind!==b.kind||a.audible!==b.audible)throw Error('Preview must use same lane type and audibility.');return reserveAnalysis(async()=>{if(authorized!==true||!(bytes instanceof ArrayBuffer)||bytes.byteLength>2*1024*1024||!['wav','mp3'].includes(format))throw Error('Confirm authorized local one-shot up to 2 MiB.');abortCheck(signal);const copy=bytes.slice(0),meta=format==='wav'?readWav(copy):readMp3(copy);if(meta.duration>3+(format==='mp3'?11520/meta.rate:0))throw Error('One-shot must be no more than three seconds.');const pcm=format==='wav'?meta:await decodeMp3(copy,meta,signal);if(pcm.duration>3||pcm.count*pcm.channels*4>2*1024*1024)throw Error('Decoded one-shot exceeds bounds.');const raw=await measureClipPcm(pcm,signal),before=await measureClipPcm(dryEstimatePcm(pcm,a),signal,true),after=await measureClipPcm(dryEstimatePcm(pcm,b),signal,true);abortCheck(signal);return Object.freeze({raw,before,after,current:a,preview:b,warning:'Estimated dry original one-shot: linear source-rate resampling, native tune/decay, 8 ms drum end fade, specified hit velocity, channel level and estimated 120/4500 Hz shelf EQ. No pan, group, master, limiter, ducking, FX, mixer-rate conversion or filter tail measured. Not acoustic identity, no waveform output.'});});}
 async function inspectIssuedSourceSlice(buffer,report,start,end,{authorized=false,signal}={}){
  return reserveAnalysis(async()=>{
   if(authorized!==true||!buffer||issuedBuffers.get(buffer)!==report||!issuedReports.has(report))throw Error('Use an authorized original issued source buffer and report.');
@@ -371,5 +434,5 @@ function reviewExport(report,accepted,{authorized=false}={}){
   }
   return {format:'groove-reviewed-observations-v1',duration:report.duration,warning:report.warning,observations:rows};
 }
-return Object.freeze({LIMITS,readWav,readMp3,inspectWav,inspectAudio,inspectAndDecode,decodeImportedSource,decodeAuthorizedOneShot,inspectSampleDescriptor,inspectIssuedSourceSlice,isIssuedSampleDescriptor:d=>!!d&&issuedDescriptors.has(d),isIssuedReport:report=>!!report&&issuedReports.has(report),chordCandidate,bassCandidate,createFluxDetector,reviewExport});
+return Object.freeze({LIMITS,isBusy:()=>analysisBusy,readWav,preflightWavFile,readMp3,inspectWav,inspectAudio,inspectAndDecode,decodeImportedSource,decodeAuthorizedOneShot,inspectSampleDescriptor,inspectAdjustedSampleDescriptors,inspectIssuedSourceSlice,isIssuedSampleDescriptor:d=>!!d&&issuedDescriptors.has(d),isIssuedReport:report=>!!report&&issuedReports.has(report),chordCandidate,bassCandidate,createFluxDetector,reviewExport});
 });

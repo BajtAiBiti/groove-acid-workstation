@@ -7,6 +7,6 @@
 5. Clear the source to revoke access and return to normal Studio transport. File changes, Inspect reset/revoke, or leaving the page clear the source and its draft. No local recording or source-derived project is persisted or uploaded. Existing manual Inspect, Compare and instrumental import flows remain available.
 
 ## Limits and testing
-- WAV PCM16 or standard MPEG-1/2 Layer III MP3 supported, mono/stereo 16–48 kHz, <=600 s, <=128 MiB WAV or <=32 MiB MP3. Native decoder/device memory may vary. Browser decoder cancellation may settle asynchronously; no overlapping new decode in this workflow.
+- WAV PCM integer 8/16/24/32-bit or IEEE float32 (including validated extensible) or standard MPEG-1/2 Layer III MP3 supported, mono/stereo 16–48 kHz, <=600 s, <=128 MiB WAV or <=32 MiB MP3. Native decoder/device memory may vary. Browser decoder cancellation may settle asynchronously; no overlapping new decode in this workflow.
 - The first-user playbook in `docs/` describes the V4.1 starting baseline; the two P1 updates supplied by recovery QA are included here. It is not a claim that physical audio has been tested.
 - Inert source metadata, zero PCM and mocked browser decode tests only. No actual user recording played, generated or analyzed during this QA. Physical sound, native decoder compatibility and real browser appearance require separate verification.

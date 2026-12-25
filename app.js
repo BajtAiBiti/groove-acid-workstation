@@ -362,6 +362,12 @@ let startingPlayback = false;
 // Import mode owns the main transport without mutating the existing sequencer project.
 window.GrooveImportBridge={
   canLoad:()=>!playing&&!startingPlayback&&!window.GrooveLegacyBounceBusy?.()&&!window.GrooveLegacyRecorderBusy?.()&&!window.LiveLooper?.hasCaptureGraph?.()&&!window.GranularCloud?.hasCaptureGraph?.()&&!window.GrooveDrumLibrary?.hasActive?.()&&!window.GroovePolySamples?.hasActive?.()&&!window.GrooveSamplerLocal?.hasActive?.(),
+  resetProjectPosition:()=>{
+    if(!window.GrooveImportBridge.canLoad()||window.GrooveSongImport?.ownsTransport?.()||window.GrooveOneFile?.ownsTransport?.())return false;
+    step=0;bar=0;last303Freq=null;
+    document.querySelectorAll('.step.playhead').forEach(el=>el.classList.remove('playhead'));
+    renderAbac();return true;
+  },
   context:()=>{initAudio();return ctx;},
   route:key=>key==='drums'?window.GrooveMixer?.groupInput('drum'):key==='bass'?window.GrooveMixer?.input('bass'):key==='harmony'?window.GrooveMixer?.input('poly'):window.GrooveMixer?.masterInput(),
   setPlaying:value=>{
