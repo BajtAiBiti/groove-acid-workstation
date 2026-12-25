@@ -104,7 +104,7 @@
   // Never write mirrored controls or guess what an old position-based key
   // referred to. Stable keys follow actual instrument/lane identity.
   function snapshotControlKey(el) {
-    if (el.id === 'setlist-name-input' || el.closest('#v2-command-center,#mobile-live-console,#drumVoiceEditor,#song-inspection,#ga-import-panel,#ga-match-panel,#ga-drum-blocks,#v3-tutorial-dialog,#v4-sound-library')) return null;
+    if (el.id === 'setlist-name-input' || el.closest('#v2-command-center,#mobile-live-console,#drumVoiceEditor,#song-inspection,#ga-import-panel,#ga-match-panel,#ga-drum-blocks,#v3-tutorial-dialog,#v4-sound-library,#ga-library-panel')) return null;
     const explicit = el.id || el.name || el.getAttribute('data-param');
     if (explicit) return /^ctrl_\d+$/.test(explicit) ? null : explicit;
     const lane = el.closest('.deuclid-row'), ctrl = el.dataset?.ctrl;

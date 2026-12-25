@@ -15,7 +15,7 @@ function render(s){
  $('current').textContent=s.tracks.map(t=>t.kind+' · '+clock(t.duration)).join(' | ');
  const options=s.chapters.map(c=>{const el=text('option','Chapter '+(c.index+1)+' · '+clock(c.start)+'–'+clock(c.end));el.value=String(c.index);return el;});
  $('chapter').replaceChildren(...options);$('chapter').value=String(Math.floor(s.offset/45));$('chapter').disabled=!options.length;
- $('mode').textContent=s.state==='idle'?'Studio transport':s.state==='loading'?'Import loading':'Imported audio transport';
+ if(!root.GrooveOneFile?.ownsTransport())$('mode').textContent=s.state==='idle'?'Studio transport':s.state==='loading'?'Import loading':'Imported audio transport';
  const arr=d.getElementById('songImportedChapters');if(arr){
   arr.replaceChildren();arr.hidden=!options.length;
   if(options.length){arr.appendChild(text('p','Imported original audio · choose a start chapter, then press the main Play button.'));
@@ -25,7 +25,7 @@ function render(s){
  }
 }
 const ctl=core.createController({bridge,decode:api.decodeImportedSource,onChange:render});
-root.GrooveSongImport=Object.freeze({ownsTransport:ctl.ownsTransport,snapshot:()=>Object.freeze({state:ctl.snapshot().state}),transport:event=>event instanceof root.Event&&event.currentTarget===d.getElementById('playBtn')?ctl.transport(event):false});
+root.GrooveSongImport=Object.freeze({manualOwnsTransport:ctl.ownsTransport,manualPending:()=>ctl.snapshot().pending,ownsTransport:()=>ctl.ownsTransport()||!!root.GrooveOneFile?.ownsTransport(),snapshot:()=>root.GrooveOneFile?.ownsTransport()?root.GrooveOneFile.snapshot():Object.freeze({state:ctl.snapshot().state}),transport:event=>event instanceof root.Event&&event.currentTarget===d.getElementById('playBtn')?(root.GrooveOneFile?.ownsTransport()?root.GrooveOneFile.transport(event):ctl.transport(event)):false});
 function clearFields(reason){
  ctl.clear(reason);for(const kind of roles)$(kind).value='';$('authorized').checked=false;$('instrumental').checked=false;render(ctl.snapshot());
 }
@@ -38,7 +38,7 @@ for(const id of ['authorized','instrumental'])$(id).addEventListener('change',()
  if(!checked()&&ctl.ownsTransport())ctl.clear('Permission or instrumental confirmation cleared.');
  render(ctl.snapshot());
 });
-$('load').addEventListener('click',async()=>{if(!checked())return;try{await ctl.load(getFiles(),{authorized:true,instrumental:true});}catch(e){$('status').textContent=String(e?.message||'Import failed.');}});
+$('load').addEventListener('click',async()=>{if(!checked())return;if(root.GrooveOneFile?.ownsTransport()){ $('status').textContent='Clear one-file source clips before loading a manual import.';return;}try{await ctl.load(getFiles(),{authorized:true,instrumental:true});}catch(e){$('status').textContent=String(e?.message||'Import failed.');}});
 $('exit').addEventListener('click',()=>clearFields('Import cleared. Studio project unchanged.'));
 $('chapter').addEventListener('change',()=>ctl.seek(Number($('chapter').value)));
 root.addEventListener('pagehide',()=>clearFields());

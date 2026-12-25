@@ -266,6 +266,16 @@ async function inspectAudioInternal(bytes,{format='wav',authorized=false,signal,
   const wav=format==='wav'?readWav(snapshot):await decodeMp3(snapshot,readMp3(snapshot),signal);
   abortCheck(signal);return inspectPcm(wav,{signal,onProgress});
 }
+// One-file processing shares one bounded native decode with original-source playback.
+// This accepts authorized mixed recordings too; it never claims isolated instruments.
+async function inspectAndDecode(bytes,{format='wav',authorized=false,signal,onProgress}={}){
+ return reserveAnalysis(async()=>{
+  const buffer=await decodeSource(bytes,{format,authorized,signal,maxDecodedBytes:256*1024*1024},false);
+  abortCheck(signal);const count=buffer.length,rate=buffer.sampleRate,channels=buffer.numberOfChannels,data=Array.from({length:channels},(_,i)=>buffer.getChannelData(i));
+  const report=await inspectPcm({count,rate,channels,duration:count/rate,sample:(i,c)=>data[c][i]},{signal,onProgress});
+  abortCheck(signal);return Object.freeze({report,buffer});
+ });
+}
 async function inspectPcm(wav,{signal,onProgress}){
   const frames=[],chapters=[],period=LIMITS.hop/wav.rate;
   const detector=createFluxDetector(wav.rate/LIMITS.fft);
@@ -310,5 +320,5 @@ function reviewExport(report,accepted,{authorized=false}={}){
   }
   return {format:'groove-reviewed-observations-v1',duration:report.duration,warning:report.warning,observations:rows};
 }
-return Object.freeze({LIMITS,readWav,readMp3,inspectWav,inspectAudio,decodeImportedSource,decodeAuthorizedOneShot,isIssuedReport:report=>!!report&&issuedReports.has(report),chordCandidate,bassCandidate,createFluxDetector,reviewExport});
+return Object.freeze({LIMITS,readWav,readMp3,inspectWav,inspectAudio,inspectAndDecode,decodeImportedSource,decodeAuthorizedOneShot,isIssuedReport:report=>!!report&&issuedReports.has(report),chordCandidate,bassCandidate,createFluxDetector,reviewExport});
 });

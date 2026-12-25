@@ -227,6 +227,12 @@ try {
  console.log('PASS individual mixer controls and isolated state; no audio');
 
 
+ await click('#ga-library-open');
+ assert.equal(await evalJs("document.querySelector('#ga-library-panel')?.open"),true);
+ assert.equal(await evalJs("document.querySelector('#ga-library-folder')?.hasAttribute('webkitdirectory')"),true);
+ assert.equal(await evalJs("document.querySelector('#ga-library-index')?.disabled"),true);
+ assert.equal(await evalJs("document.querySelector('#ga-library-results')?.children.length"),0);
+ assert.equal(await evalJs('window.__gaAudioAttempts'),0);
  await click('[data-v4-bank-button="resources"]');
  // Learn panel exists; explicit navigation into an existing tab, no transport actions.
  assert.equal(await evalJs("document.querySelector('#learn-mode select')!==null"),true);
@@ -258,6 +264,22 @@ try {
  assert.equal(await evalJs("document.querySelector('#songImportedChapters')?.hidden"),true);
  assert.equal(await evalJs("window.GrooveSongImport.ownsTransport()"),false);
  assert.equal(await evalJs("window.__gaAudioAttempts"),0);
+ // Header-only invalid MP3 metadata fixture; native decode is replaced by an inert
+ // zero-PCM mock. No actual decoder, AudioContext, or playback is permitted.
+ const onePath=path.join(temp,'one-file-metadata.mp3'),oneBytes=Buffer.alloc(417*8);
+ for(let i=0;i<8;i++)oneBytes.writeUInt32BE(0xfffb9000,i*417);
+ await fs.writeFile(onePath,oneBytes);
+ await evalJs("(()=>{window.__gaOneDecode=0;window.__gaBlockedOffline=window.OfflineAudioContext;window.OfflineAudioContext=class{async decodeAudioData(){window.__gaOneDecode++;return {length:9216,sampleRate:44100,numberOfChannels:2,getChannelData(){return new Float32Array(9216)}}}}})()");
+ await send('DOM.enable');const docNode=await send('DOM.getDocument');const oneInput=await send('DOM.querySelector',{nodeId:docNode.root.nodeId,selector:'#ga-one-file'});
+ await send('DOM.setFileInputFiles',{nodeId:oneInput.nodeId,files:[onePath]});
+ assert.equal(await evalJs('window.__gaOneDecode'),0);
+ await click('#ga-one-auth');
+ await waitFor("window.GrooveOneFile.snapshot().state==='ready'",'automatic one-file source grid');
+ assert.equal(await evalJs("window.__gaOneDecode===1&&window.GrooveV4.getView().stage==='drums'&&!document.querySelector('#ga-db-editor').hidden&&!document.querySelector('#ga-one-clip-controls').hidden"),true);
+ assert.equal(await evalJs("document.querySelector('#ga-one-grid').children.length>0&&document.querySelector('#ga-one-comparison').textContent.includes('Ready after')&&window.__gaAudioAttempts===0"),true);
+ await click('#ga-one-clear-clips');assert.equal(await evalJs("!window.GrooveOneFile.ownsTransport()&&document.querySelector('#ga-db-editor').hidden&&window.__gaAudioAttempts===0"),true);
+ await evalJs('window.OfflineAudioContext=window.__gaBlockedOffline');
+ console.log('PASS one-file native picker and trusted authorization: one mock decode, automatic source grid, no audio');
  await click('[data-v4-stage-button="match"]');
  assert.equal(await evalJs("document.querySelector('#ga-match-panel').open"),true);
  assert.equal(await evalJs("document.querySelector('#ga-match-analyze').disabled"),true);

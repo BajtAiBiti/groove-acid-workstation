@@ -50,7 +50,7 @@ function makeBank({decoder,stopped,getContext,getRoute,selectModel,notify=()=>{}
    source.start(at,0,s.duration);return true;
   }catch(_){s.active.delete(entry);try{source.disconnect();gain.disconnect();}catch{}return false;}
  }
- return Object.freeze({getVoice,loadOneShot,clearOneShot,clearAll,sessionSnapshot,restoreSession,playExisting,stopAll,hasActive:()=>slots.some(s=>s.active.size>0)});
+ return Object.freeze({getVoice,loadOneShot,clearOneShot,clearAll,localSourceIdentity:i=>slot(i)?.buffer?slot(i).token:null,sessionSnapshot,restoreSession,playExisting,stopAll,hasActive:()=>slots.some(s=>s.active.size>0)});
 }
 const bank=makeBank({
  decoder:()=>root.GrooveAcidTranscription,

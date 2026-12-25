@@ -26,7 +26,7 @@ test('genuine authorized silence yields only unknown grid cells; forged reports 
 // Test private pure grid transforms using inert observation metadata. This fixture is not accepted
 // by the public API and is not synthesized musical audio or an actual recording.
 const sandbox={module:{exports:{}},require:()=>inspect};
-vm.runInNewContext(fs.readFileSync(__dirname+'/../drum-blocks.js','utf8').replace('return Object.freeze({LIMITS,create,edit,exportProject});','return Object.freeze({fromReport,updateState,project});'),sandbox);
+vm.runInNewContext(fs.readFileSync(__dirname+'/../drum-blocks.js','utf8').replace(/return Object\.freeze\(\{LIMITS,create,edit,exportProject[^}]*\}\);/,'return Object.freeze({fromReport,updateState,project});'),sandbox);
 const privateApi=sandbox.module.exports;
 function f(start,end,label,status='observed'){return {start,end,status,percussion:{status:'candidate',label,confidence:.6}};}
 test('inert observed markers only, collisions retained, unknown cells and unplaced leading/tail events',()=>{
