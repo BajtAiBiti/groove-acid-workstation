@@ -144,8 +144,13 @@ try {
  assert.equal(await evalJs("document.querySelector('#v2-live-slot #mobile-live-open')!==null"),true,'Live mode button missing');
  console.log('PASS V2 functional rotary, native range and direct Live mode entry');
  await click('#v4-controls-toggle');
+ const ccState=await evalJs("(()=>{const b=document.getElementById('v4-controls-toggle'),p=document.getElementById('v2-command-center'),h=document.getElementById('workstation-console');return {expanded:b?.getAttribute('aria-expanded'),panelClass:p?.className,panelDisplay:getComputedStyle(p).display,panelRects:p.getClientRects().length,headerClass:h?.className,view:window.GrooveV4.getView(),matches:[...p.querySelectorAll('input[aria-label=Tempo]')].map(e=>({disabled:e.disabled,rects:e.getClientRects().length,rowHidden:e.closest('.v2-cc-row')?.hidden,rowClass:e.closest('.v2-cc-row')?.className,parents:[e,e.parentElement,p,p.parentElement].map(x=>({id:x.id,cls:x.className,display:getComputedStyle(x).display}))})),bpmDisabled:document.getElementById('bpm').disabled,group:p.querySelector('.v2-cc-group[aria-pressed=true]')?.textContent};})()");
+ console.log('CC after toggle',JSON.stringify(ccState));
+ assert.equal(ccState.expanded,'true','Controls did not open');
+ assert.equal(ccState.panelRects>0,true,'Controls drawer hidden');
+ assert.equal(ccState.matches.filter(x=>x.rects&&!x.disabled).length,1,'Expected one visible native Tempo proxy');
  await waitFor("document.querySelectorAll('#v2-command-center input[data-cc-proxy]').length>30",'command centre discovers native controls');
- const ccTempo='#v2-command-center input[aria-label="Tempo"]';
+ const ccTempo='#v2-command-center .v2-cc-row:not([hidden]) input[aria-label="Tempo"]';
  await waitFor("document.querySelector("+JSON.stringify(ccTempo)+").value===document.getElementById('bpm').value",'native tempo sync');
  const beforeProxy=await evalJs("document.getElementById('bpm').value");
  const ccFraction=await evalJs(`(()=>{const e=document.querySelector(${JSON.stringify(ccTempo)});return (Number(e.value)-Number(e.min))/(Number(e.max)-Number(e.min))>.5?.22:.78;})()`);
