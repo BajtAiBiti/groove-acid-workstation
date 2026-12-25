@@ -7,16 +7,57 @@ const device=kind=>kind==='drum'?root.GrooveDrumLibrary:root.GroovePolySamples;
 const canLoad=()=>root.GrooveImportBridge?.canLoad?.()===true&&!root.GrooveSongImport?.ownsTransport?.()&& !root.GrooveOneFile?.ownsTransport?.();
 const element=(tag,text='')=>{const n=d.createElement(tag);n.textContent=text;return n;};
 const canMatch=()=>root.GrooveImportBridge?.canLoad?.()===true&&!root.GrooveSongImport?.manualOwnsTransport?.()&&(!root.GrooveOneFile?.ownsTransport?.()||root.GrooveOneFile?.snapshot?.().state==='ready');
-let selected=null,page=0,lastState,matchOutput=null,matchEpoch=0,oneFileReference=null;
+let selected=null,page=0,lastState,matchOutput=null,matchEpoch=0,oneFileReference=null,adjustTarget=null,adjustEpoch=0;
 const status=message=>{$('status').textContent=message;};
 const core=api.createSession({canLoad,canMatch,load:(kind,index,file,options)=>device(kind).loadOneShot(index,file,options),
   clear:(kind,index)=>device(kind)?.clearOneShot?.(index),identity:(kind,index)=>device(kind)?.localSourceIdentity?.(index),
-  describe:(bytes,options)=>root.GrooveAcidTranscription.inspectSampleDescriptor(bytes,options),rank:(a,b,options)=>root.GrooveSourceSampleMatch.rank(a,b,options),validateDescriptor:d=>root.GrooveAcidTranscription?.isIssuedSampleDescriptor?.(d)===true,
+  preflightWav:typeof root.GrooveAcidTranscription?.preflightWavFile==='function'?(file,options)=>root.GrooveAcidTranscription.preflightWavFile(file,options):undefined,
+  describe:(bytes,options)=>root.GrooveAcidTranscription.inspectSampleDescriptor(bytes,options),adjustDescribe:(bytes,options)=>root.GrooveAcidTranscription.inspectAdjustedSampleDescriptors(bytes,options),rank:(a,b,options)=>root.GrooveSourceSampleMatch.rank(a,b,options),validateDescriptor:d=>root.GrooveAcidTranscription?.isIssuedSampleDescriptor?.(d)===true,
   onChange:s=>{lastState=s;render();}});
 function shortlist(){if(!core.state().authorized)return [];return core.search({query:$('query').value,category:$('category').value,page,eligibleOnly:$('eligible').checked}).items.filter(x=>x.eligible).slice(0,8);}
+const adjustmentFields=['tune','decay','level','low','high'];
+function laneSettings(){
+ const [kind,i]=String($('lane').value).split(':'),index=Number(i),key=kind==='drum'?['kick','snare','ch','oh','perc'][index]:kind==='poly'&&index>=0&&index<3?'poly'+(index+1):null;
+ const mix=root.GrooveMixer?.snapshot?.().channels?.[key],audible=root.GrooveMixer?.isChannelAudible?.(key),voice=kind==='drum'?root.GrooveDrumControls?.getVoice?.(index):{tune:0,decay:1};
+ if(!key||!mix||!voice||typeof audible!=='boolean')return null;
+ const settings={kind,audible,tune:voice.tune,decay:voice.decay,velocity:kind==='drum'?1:.5,level:mix.level,low:mix.low,high:mix.high};
+ return adjustmentFields.every(k=>Number.isFinite(settings[k]))?settings:null;
+}
+function closeAdjustment(){++adjustEpoch;adjustTarget=null;if($('adjust-panel')){$('adjust-panel').hidden=true;$('adjust-status').textContent='';}}
+function validAdjustment(t){
+ return !!t&&t===adjustTarget&&matchOutput===t.output&&oneFileReference===t.reference&&(!t.reference||root.GrooveOneFile?.ownsDescriptor?.(t.reference)===true)&&$('authorized').checked&&$('reference-ok').checked&&core.state().authorized&&canMatch()&&t.lane===$('lane').value&&JSON.stringify(laneSettings())===JSON.stringify(t.current)&&t.output.results.includes(t.row)&&t.row.status==='measured';
+}
+function openAdjustment(row,output,reference){
+ if(!$('adjust-panel')||!canMatch()||core.state().pending||!core.state().authorized||!$('authorized').checked||!$('reference-ok').checked||matchOutput!==output||oneFileReference!==reference||!output.results.includes(row)||row.status!=='measured'||(reference&&!root.GrooveOneFile?.ownsDescriptor?.(reference)))return;
+ const current=laneSettings();if(!current){status('Lane adjustment estimate unavailable for current controls.');return;}
+ adjustTarget={row,output,reference,current,lane:$('lane').value};$('adjust-panel').hidden=false;$('adjust-target').textContent=row.name+' · '+adjustTarget.lane+(current.audible?'':' · Current lane muted or inaudible.');
+ for(const k of adjustmentFields){$('adjust-'+k).value=String(current[k]);$('adjust-'+k).disabled=current.kind==='poly'&&(k==='tune'||k==='decay');}
+ $('adjust-status').textContent='Enter preview values; lane settings remain unchanged.';$('adjust-panel').scrollIntoView?.({block:'start'});
+}
+if($('adjust-panel')){
+ for(const k of adjustmentFields)$('adjust-'+k).addEventListener('input',()=>{
+  if(!adjustTarget)return;++adjustEpoch;core.cancelMatch();$('adjust-status').textContent='Preview settings changed; compare again.';
+ });
+ $('adjust-close').addEventListener('click',e=>{if(e.isTrusted){core.cancelMatch();closeAdjustment();}});
+ $('lane').addEventListener('change',()=>{if(adjustTarget)core.cancelMatch();closeAdjustment();});
+ $('adjust-run').addEventListener('click',async e=>{
+  if(!e.isTrusted||core.state().pending)return;const t=adjustTarget;if(!validAdjustment(t)){$('adjust-status').textContent='Reference or actual lane settings changed. Open preview again.';return;}
+  const preview={...t.current};for(const k of adjustmentFields){const input=$('adjust-'+k);if(!input.value.trim()||!Number.isFinite(Number(input.value))){$('adjust-status').textContent='Enter valid bounded numeric settings.';return;}preview[k]=Number(input.value);}
+  const run=++adjustEpoch;$('adjust-status').textContent='Measuring dry descriptors…';
+  try{const r=await core.adjust(t.row.id,t.output.reference,{authorized:true,sourceKind:t.output.sourceKind,current:t.current,preview});
+   if(run!==adjustEpoch)return;
+   if(!validAdjustment(t)){if(t===adjustTarget)$('adjust-status').textContent='Reference, transport or baseline changed; result discarded.';return;}
+   if(!r){$('adjust-status').textContent='Preview cancelled.';return;}
+   if(adjustmentFields.some(k=>Number($('adjust-'+k).value)!==preview[k])){$('adjust-status').textContent='Preview values changed; compare again.';return;}
+   const score=id=>{const x=r.ranking.results.find(z=>z.id===id);return x?.status==='measured'?x.distance.toFixed(2)+'/100':'unknown';};
+   const params=x=>'tune '+x.tune+' st, decay ×'+x.decay+', level '+x.level+'%, low '+x.low+' dB, high '+x.high+' dB, velocity '+x.velocity+', '+(x.audible?'audible':'inaudible');
+   $('adjust-status').textContent='Raw '+score('raw')+' · Candidate with captured lane parameters '+score('before')+' · Preview '+score('after')+' (lower is closer measured distance). Captured: '+params(r.current)+'. Preview: '+params(r.preview)+'. '+r.warning+' Manual option: set your lane tune/decay, level and low/high EQ yourself; no values have been applied.';
+  }catch(error){if(run===adjustEpoch&&validAdjustment(t))$('adjust-status').textContent=String(error?.message||'Preview failed.');}
+ });
+}
 function syncMatcher(){
  const s=lastState||core.state(),list=shortlist(),ref=$('reference').files?.[0];
- $('match-shortlist').textContent=list.length+' eligible candidates from this page (first up to 8, in displayed order).';
+ $('match-shortlist').textContent=list.length+' eligible candidates from this page (first up to 8, in displayed order). WAV headers checked before loading; known incompatible files skipped.';
  $('match').disabled=!s.authorized||s.pending||!$('reference-ok').checked||(!oneFileReference&&(!ref||ref.size>2*1024*1024))||!list.length;
  $('reference-kind').disabled=!!oneFileReference;
  $('reference-origin').textContent=oneFileReference?'Using the authorized selected original one-file source interval (descriptor only).':'Choose a separate short reference clip or use Match selected source clip in the one-file grid.';
@@ -33,6 +74,7 @@ function syncMatcher(){
   card.appendChild(element('p',row.status==='measured'?'Measured distance '+fmt(row.distance)+'/100 (lower is closer) · spectral difference '+fmt(row.bandDifference)+' · coarse time-energy difference '+fmt(row.temporalDifference)+' · duration ratio '+fmt(row.durationRatio)+' · RMS delta '+fmt(row.rmsDeltaDb)+' dB':row.reason));
   const renderedOutput=matchOutput,renderedReference=oneFileReference;
   const transition=!!renderedReference&&root.GrooveOneFile?.ownsDescriptor?.(renderedReference)&&root.GrooveOneFile?.snapshot?.().state==='ready'&&canMatch();
+  if($('adjust-panel')&&typeof root.GrooveAcidTranscription?.inspectAdjustedSampleDescriptors==='function'){const preview=element('button','Preview lane adjustments');preview.type='button';preview.disabled=s.pending||row.status!=='measured'||!canMatch();preview.addEventListener('click',e=>{if(e.isTrusted&&!preview.disabled)openAdjustment(row,renderedOutput,renderedReference);});card.appendChild(preview);}
   const b=element('button',transition?'Clear source grid & load this one-shot in Studio':'Load this measured candidate to selected lane');b.type='button';b.disabled=s.pending||row.status!=='measured'||(!canLoad()&&!transition);
   b.addEventListener('click',e=>{
    if(!e.isTrusted||b.disabled)return;
@@ -50,7 +92,7 @@ function syncMatcher(){
  }
  for(const row of matchOutput.skipped)$('match-results').appendChild(element('p',row.name+' · skipped: '+row.reason));
 }
-function clearMatch(resetFile=false){++matchEpoch;core.cancelMatch();matchOutput=null;if(resetFile){oneFileReference=null;$('reference').value='';$('reference-ok').checked=false;}$('match-status').textContent='Choose an authorized short reference clip and compare a shortlist.';syncMatcher();}
+function clearMatch(resetFile=false){closeAdjustment();++matchEpoch;core.cancelMatch();matchOutput=null;if(resetFile){oneFileReference=null;$('reference').value='';$('reference-ok').checked=false;}$('match-status').textContent='Choose an authorized short reference clip and compare a shortlist.';syncMatcher();}
 async function assignRow(id){
  if(!$('authorized').checked||!core.state().authorized)return;const [kind,index]=String($('lane').value).split(':');status('Loading selected local one-shot… No playback will start.');
  try{const ok=await core.assign(id,kind,Number(index),true);if(core.state().authorized)status(ok?'Loaded original source into selected lane. Press Studio Play yourself to use it.':'Load was cancelled or not applied.');}
@@ -66,7 +108,7 @@ function sync(){
 }
 function render(){
  const s=lastState||core.state();sync();
- $('summary').textContent=s.authorized?s.total+' selected files · '+s.audio+' WAV/MP3 · '+s.eligible+' metadata-eligible for one-shot · '+s.unsupportedFst+' FL-only FST skipped.':'No authorized local library indexed.';
+ $('summary').textContent=s.authorized?s.total+' selected files · '+s.audio+' WAV/MP3 · '+s.eligible+' metadata-eligible for one-shot · '+(s.headersChecked||0)+' WAV headers checked / '+(s.headersIncompatible||0)+' incompatible · '+s.unsupportedFst+' FL-only FST skipped.':'No authorized local library indexed.';
  $('results').replaceChildren();$('previous').disabled=$('next').disabled=true;$('page').textContent='';
  if(!s.authorized)return;
  const list=core.search({query:$('query').value,category:$('category').value,page,eligibleOnly:$('eligible').checked});page=list.page;
@@ -76,7 +118,10 @@ function render(){
   const card=element('article');card.className='ga-library-row';
   card.appendChild(element('strong',row.name));
   const size=(row.size/1024).toFixed(0)+' KiB';
-  card.appendChild(element('p',row.type.toUpperCase()+' · '+size+' · filename guess: '+row.category+(row.vocalLabel?' · Vocal-labelled, not assignable':row.eligible?' · Duration checked on load':' · Not eligible for one-shot')));
+  card.appendChild(element('p',row.type.toUpperCase()+' · '+size+' · filename guess: '+row.category+(row.vocalLabel?' · Vocal-labelled, not assignable':row.eligible?' · Header/duration checked before load':' · Not eligible for one-shot')));
+  if(row.compatibility){const c=row.compatibility;card.appendChild(element('p',c.status==='compatible-header'?c.format+' · '+c.channels+' ch · '+c.rate+' Hz · '+c.duration.toFixed(2)+' s · Header compatible; payload not yet verified.':'WAV incompatible: '+c.reason));}
+  if(row.type==='wav'&&(row.eligible||row.compatibility)){const check=element('button',row.compatibility?'Recheck WAV header':'Check WAV header (no audio decode)');check.type='button';check.disabled=s.pending;
+   check.addEventListener('click',async e=>{if(!e.isTrusted||check.disabled)return;status('Checking only the selected WAV header…');try{const c=await core.checkHeader(row.id,$('authorized').checked);if(!core.state().authorized||!c)return;status(c.status==='compatible-header'?'Header compatible: '+c.format+', '+c.duration.toFixed(2)+' s. Payload validity checked on load.':'WAV incompatible: '+c.reason);}catch(error){if(core.state().authorized)status(String(error?.message||'Header check failed.'));}});card.appendChild(check);}
   const b=element('button','Load to selected lane');b.type='button';b.disabled=!row.eligible||s.pending;
   b.addEventListener('click',e=>{if(e.isTrusted&&!b.disabled)assignRow(row.id);});card.appendChild(b);$('results').appendChild(card);
  }
@@ -93,7 +138,7 @@ $('files').addEventListener('change',()=>choose($('files'),$('folder')));
 $('authorized').addEventListener('change',()=>{if(!$('authorized').checked){reset('Authorization cleared; pickers, library source references and matching lane buffers cleared.');return;}render();});
 $('index').addEventListener('click',e=>{
  if(!e.isTrusted||$('index').disabled)return;
- try{clearMatch(!oneFileReference);core.index(selected.files,{authorized:$('authorized').checked});page=0;status('Metadata indexed. No sample audio was opened. Search or choose a lane and load one file.');render();}
+ try{clearMatch(!oneFileReference);core.index(selected.files,{authorized:$('authorized').checked});page=0;status('Metadata indexed. No sample audio was opened. Search, check a selected WAV header, or choose a lane and load one file.');render();}
  catch(error){status(String(error?.message||'Unable to index selection.'));}
 });
 $('clear').addEventListener('click',e=>{if(e.isTrusted)reset();});
@@ -103,10 +148,10 @@ $('reference-ok').addEventListener('change',()=>{if(!$('reference-ok').checked)c
 $('reference-kind').addEventListener('change',()=>clearMatch());
 $('match-cancel').addEventListener('click',e=>{if(e.isTrusted){clearMatch();$('match-status').textContent='Match cancelled.';}});
 $('match').addEventListener('click',async e=>{
- if(!e.isTrusted||$('match').disabled)return;if(oneFileReference&&!root.GrooveOneFile?.ownsDescriptor?.(oneFileReference)){clearMatch(true);return;}const run=++matchEpoch,ids=shortlist().map(x=>x.id),reference=$('reference').files[0];matchOutput=null;
+ if(!e.isTrusted||$('match').disabled)return;if(oneFileReference&&!root.GrooveOneFile?.ownsDescriptor?.(oneFileReference)){clearMatch(true);return;}closeAdjustment();const run=++matchEpoch,ids=shortlist().map(x=>x.id),reference=$('reference').files[0];matchOutput=null;
  $('match-status').textContent='Measuring selected reference and local shortlist…';
- try{const out=await core.match(reference,ids,{authorized:$('reference-ok').checked,sourceKind:oneFileReference?.sourceKind||$('reference-kind').value,referenceDescriptor:oneFileReference?.descriptor||null,onProgress:(done,total)=>{if(run===matchEpoch)$('match-status').textContent='Measured '+done+' / '+total+' clips.';}});
- if(run!==matchEpoch||!core.state().authorized||!$('reference-ok').checked)return;matchOutput=out;$('match-status').textContent=out?'Descriptor comparison complete. Select a measured candidate manually; no audio played.':'Match cancelled.';syncMatcher();}
+ try{const out=await core.match(reference,ids,{authorized:$('reference-ok').checked,sourceKind:oneFileReference?.sourceKind||$('reference-kind').value,referenceDescriptor:oneFileReference?.descriptor||null,onProgress:(done,total)=>{if(run===matchEpoch)$('match-status').textContent='Checked '+done+' / '+total+' clips (incompatible files skipped).';}});
+ if(run!==matchEpoch||!core.state().authorized||!$('reference-ok').checked)return;matchOutput=out;$('match-status').textContent=out?'Descriptor comparison complete: '+out.results.length+' measured, '+out.skipped.length+' skipped. Select a measured candidate manually; no audio played.':'Match cancelled.';syncMatcher();}
  catch(error){if(run===matchEpoch)$('match-status').textContent=String(error?.message||'Match failed.');}
 });
 $('previous').addEventListener('click',e=>{if(e.isTrusted&&page>0){page--;render();}});
@@ -117,7 +162,7 @@ $('export').addEventListener('click',e=>{
  catch(error){status(String(error?.message||'Export failed.'));}
 });
 for(const cat of api.CATEGORIES){const option=element('option',cat);option.value=cat;$('category').appendChild(option);}
-root.GrooveSampleInventoryUI=Object.freeze({useOneFileReference(result){if(!result||!root.GrooveOneFile?.ownsDescriptor?.(result)||!root.GrooveAcidTranscription?.isIssuedSampleDescriptor?.(result.descriptor)||!['isolated-drum','mixed'].includes(result.sourceKind))return false;clearMatch(true);oneFileReference=result;$('reference-ok').checked=true;$('reference-kind').value=result.sourceKind;root.GrooveV4?.showBank?.('resources');panel.open=true;panel.scrollIntoView?.({block:'start'});syncMatcher();return true;},clearOneFileReference(){if(oneFileReference)clearMatch(true);},open(kind,index){if(kind==='drum'&&index>=0&&index<5||kind==='poly'&&index>=0&&index<3)$('lane').value=kind+':'+index;root.GrooveV4?.showBank?.('resources');panel.open=true;panel.scrollIntoView?.({block:'start'});return true;}});
+root.GrooveSampleInventoryUI=Object.freeze({useOneFileReference(result){if(!result||!root.GrooveOneFile?.ownsDescriptor?.(result)||!root.GrooveAcidTranscription?.isIssuedSampleDescriptor?.(result.descriptor)||!['isolated-drum','mixed'].includes(result.sourceKind))return false;clearMatch(true);oneFileReference=result;$('reference-ok').checked=true;$('reference-kind').value=result.sourceKind;root.GrooveV4?.showBank?.('resources');panel.open=true;panel.scrollIntoView?.({block:'start'});syncMatcher();return true;},clearOneFileReference(){if(oneFileReference)clearMatch(true);},open(kind,index){if(kind==='drum'&&index>=0&&index<5||kind==='poly'&&index>=0&&index<3){if(adjustTarget&&adjustTarget.lane!==kind+':'+index){core.cancelMatch();closeAdjustment();}$('lane').value=kind+':'+index;}root.GrooveV4?.showBank?.('resources');panel.open=true;panel.scrollIntoView?.({block:'start'});return true;}});
 root.addEventListener('pagehide',()=>core.revoke());
 render();
 })(globalThis);

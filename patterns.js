@@ -37,7 +37,7 @@
 
   let activeIdx = 0;
   let queuedIdx = null, queuedByArranger = false;
-  let chainStepCounter = 0;
+  let chainStepCounter = 0, projectRestored=false;
 
   function captureSnapshot() {
     if(window.GrooveVoiceState)return {voiceState:window.GrooveVoiceState.capture({global:false})};
@@ -128,7 +128,31 @@
   // Arranger can recall existing stored slots, never an empty scene. Manual
   // slot selection remains unchanged, so users can still prepare empty slots.
   const storedSlot = idx => Number.isInteger(idx) && idx >= 0 && idx < slots.length && slots[idx].filled && !!slots[idx].data;
+
+  const projectStopped=()=>window.GrooveImportBridge?.canLoad?.()===true&&!window.GrooveSongImport?.ownsTransport?.()&&!window.GrooveOneFile?.ownsTransport?.();
+  function portableSnapshot(){
+    const items=slots.map((sl,i)=>{
+      if(!sl.filled)return null;
+      const voice=sl.data?.voiceState;
+      if(!voice||voice.global!==null||!window.GrooveVoiceState?.validatePortable?.(voice))throw Error('Scene '+SLOT_NAMES[i]+' is a legacy/unsupported snapshot. Recall and store a supported scene before portable export.');
+      return JSON.parse(JSON.stringify(voice));
+    });
+    return {slots:items,activeIdx,chainOn:!!document.getElementById('patChainOn').checked,chainLen:Number(document.getElementById('patChainLen').value)};
+  }
+  function validatePortable(p){
+    return !!p&&typeof p==='object'&&!Array.isArray(p)&&Object.keys(p).length===4&&['slots','activeIdx','chainOn','chainLen'].every(k=>Object.hasOwn(p,k))&&
+      Array.isArray(p.slots)&&p.slots.length===8&&Array.from(p.slots).every(v=>v===null||v?.global===null&&window.GrooveVoiceState?.validatePortable?.(v)===true)&&Number.isInteger(p.activeIdx)&&p.activeIdx>=0&&p.activeIdx<8&&typeof p.chainOn==='boolean'&&[16,32].includes(p.chainLen);
+  }
+  function replacePortable(p){
+    if(!projectStopped()||!validatePortable(p))return false;
+    const copy=JSON.parse(JSON.stringify(p));
+    for(let i=0;i<8;i++){slots[i].filled=copy.slots[i]!==null;slots[i].data=copy.slots[i]===null?null:{voiceState:copy.slots[i]};}
+    activeIdx=copy.activeIdx;queuedIdx=null;queuedByArranger=false;chainStepCounter=0;projectRestored=true;
+    document.getElementById('patChainOn').checked=copy.chainOn;document.getElementById('patChainLen').value=String(copy.chainLen);
+    renderPatternGrid();document.getElementById('patStatus').textContent='Portable scene bank restored. Current settings are restored separately; no scene was triggered.';return true;
+  }
   window.GrooveScenes = Object.freeze({
+    portableSnapshot,validatePortable,replacePortable,
     isStored: storedSlot,
     activateLabel(label){const i=SLOT_NAMES.indexOf(label);if(i<0)return false;activeIdx=i;queuedIdx=null;queuedByArranger=false;chainStepCounter=0;renderPatternGrid();return true;},
     selectForArranger(idx) {
@@ -158,7 +182,7 @@
 
   // Seed Slot A with initial pattern once page initializes
   setTimeout(() => {
-    if (!slots[0].filled && typeof laneState !== 'undefined') {
+    if (!projectRestored && !slots[0].filled && typeof laneState !== 'undefined') {
       try{const data=captureSnapshot();slots[0].data=data;slots[0].filled=true;}catch(_){document.getElementById('patStatus').textContent='Initial scene not stored; store explicitly.';return;}
       renderPatternGrid();
     }

@@ -256,7 +256,7 @@
     };
     window.clearSampleFile = idx => {if(!validSlot(idx))return;clearOwned(idx);loads[idx].localMode=true;renderSampler();};
     window.useClassicSample = idx => {if(!validSlot(idx))return;clearOwned(idx);loads[idx].localMode=false;renderSampler();};
-    window.GrooveSamplerLocal=Object.freeze({stopAll:()=>{for(let i=0;i<slots.length;i++)stopOwned(i);},hasActive:()=>loads.some(l=>l.active.size>0)});
+    window.GrooveSamplerLocal=Object.freeze({stopAll:()=>{for(let i=0;i<slots.length;i++)stopOwned(i);},hasActive:()=>loads.some(l=>l.active.size>0),hasPending:()=>loads.some(l=>l.pending),clearPortableSources:()=>{for(let i=0;i<slots.length;i++){clearOwned(i);loads[i].localMode=true;}renderSampler();}});
     window.addEventListener('pagehide',()=>{for(let i=0;i<slots.length;i++)clearOwned(i);});
 
     window.toggleSampleStep = (idx, s) => {

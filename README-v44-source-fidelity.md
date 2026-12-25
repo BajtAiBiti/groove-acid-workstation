@@ -1,0 +1,17 @@
+# Source fidelity mode — optional alongside marker-only audition
+
+In **Song Workbench → Import**, choose your existing authorized local mixed recording or existing isolated drum stem and confirm permission. After the same one-file decode/inspection, the compact source grid opens in **Source fidelity** mode. Main Play, explicitly pressed, plays the complete selected four-bar interval of the original recording. `?` means the inspection could not classify a marker; it does not mean the underlying audio is silent. Actual source silence remains silence. No automatic transcription, source separation, new hits, notes, missing content, or external retrieval is introduced.
+
+## Edit behavior
+- Before edits, each selected block schedules its original continuous sample interval: 100% scheduled source coverage, independently of marker certainty.
+- Mute/exclude removes only the existing original observed time slice, capped to one grid step. Other original intervals remain in place. Restore returns the original marker and source placement.
+- Moving an existing included marker relocates that same original slice into its selected destination step. Muted/excluded source intervals have precedence where observation windows overlap. A deterministic first original source-window owner prevents overlapping moved source samples from being copied twice. One competing move per destination step (highest heuristic score, then source frame); losing moves' unaffected source remains at its original time. A destination that cannot fit a whole slice moves only the fitting part; unplaced tail remains at source unless explicitly muted. A moved clip may layer over preserved destination audio; raw overlap is measured and may raise level. No generated audio replaces omissions.
+- **Marker-only** remains selectable for the earlier sparse audition behavior; it intentionally omits unclassified source intervals. Switch modes while stopped; an active source transport is stopped before switching. Local source and edits clear on permission revoke, source change or page exit.
+
+## Compare edited block
+One click, no second upload: only after the actual source plan changes in this selected block, the app calculates original and edited raw PCM RMS/peak over the same sample-aligned duration, scheduled destination coverage, original-position preservation, omitted seconds, layered overlap and draft collision/partial-move counts. Existing copied source overlap is summed in this calculation, just as routed buffer sources sum. This is coverage/level information, not a reconstruction-quality score or instrument certainty. Raw peak above full scale warns to lower master or undo overlap. Mixer/FX output is not measured; no rendered audio is created for this comparison.
+
+## Verification
+Development QA uses only metadata-only fake file headers, zero/inert numerical PCM and mock source nodes. Tests check complete original retention with unknown/no markers, preservation of unknown-step energy after a mute, actual summed overlap after a move, collision ownership, partial-end truncation, authorized picker integration and transport cancellation. No real recording was accessed, analyzed, played or generated. Real native decoder and audible quality still need the authorized user's local test.
+
+Raw comparison measures the full selected destination interval; if final source intervals are muted, playback status may return to ready after the last scheduled original clip ends. No fabricated audio is added to extend silence.

@@ -239,6 +239,11 @@ try {
  console.log('PASS individual mixer controls and isolated state; no audio');
 
 
+ await click('#ga-project-open');
+ assert.equal(await evalJs("document.querySelector('#ga-project-panel')?.open"),true);
+ assert.equal(await evalJs("document.querySelector('#ga-project-load')?.disabled"),true);
+ assert.equal(await evalJs("document.querySelector('#ga-project-file')?.files.length"),0);
+ assert.equal(await evalJs('window.__gaAudioAttempts'),0);
  await click('#ga-library-open');
  assert.equal(await evalJs("document.querySelector('#ga-library-panel')?.open"),true);
  assert.equal(await evalJs("document.querySelector('#ga-library-folder')?.hasAttribute('webkitdirectory')"),true);
@@ -360,7 +365,7 @@ try {
   assert.equal(await evalJs('window.__gaAudioAttempts'),0,'unexpected audio attempt '+label);
   return box;
  }
- for(const [w,h,mobile] of [[1440,900,false],[1920,1080,false],[2560,1440,false],[320,740,true],[390,844,true]]) {
+ for(const [w,h,mobile] of [[1440,900,false],[1920,1080,false],[2048,1152,false],[2560,1440,false],[320,740,true],[390,844,true]]) {
   await dims(w,h,mobile);await sleep(100);
   for(const bank of ['studio','mix','resources','song']) {
    await click('[data-v4-bank-button="'+bank+'"]');
@@ -368,6 +373,14 @@ try {
    await checkWideGeometry(w+' '+bank,!mobile);
    if(bank==='studio') {
     await click('.tabs button[data-tab="drums"]');
+    if(w===2048){
+     await evalJs("window.scrollTo({top:0,left:0,behavior:'instant'})");await sleep(100);
+     const compact=await evalJs("(()=>{const h=document.getElementById('workstation-console'),d=document.getElementById('tab-drums'),b=document.getElementById('v4-controls-toggle'),v=document.querySelector('.machine-brand h1 small'),rect=x=>x.getBoundingClientRect();return {height:innerHeight,headerHeight:rect(h).height,drumsTop:rect(d).top,controls:rect(b).width>0,version:v.textContent,versionVisible:rect(v).width>0,drawerClosed:b.getAttribute('aria-expanded')==='false',scrollY,navTutorialParent:document.querySelector('[data-ga-tutorial-target=workstation-console]')?.parentElement?.className,ccTutorialParent:document.querySelector('[data-ga-tutorial-target=v2-command-center]')?.parentElement?.className};})()");
+     console.log('V4.5 compact geometry at 2048x1152',JSON.stringify(compact));
+     assert.equal(compact.scrollY,0);assert.equal(compact.version,'V4.5');assert(compact.versionVisible&&compact.controls&&compact.drawerClosed);
+     assert(compact.headerHeight<compact.height*.5 && compact.drumsTop<compact.height*.62,'compact console should leave >=38% viewport for drum controls: '+JSON.stringify(compact));
+     assert.equal(compact.navTutorialParent,'v2-workspace-directory');assert.equal(compact.ccTutorialParent,'v2-cc-header');
+    }
     const grid=await evalJs("(()=>{const e=document.getElementById('drumVoiceEditor'),g=document.getElementById('drumLanes'),er=e.getBoundingClientRect(),gr=g.getBoundingClientRect();return {editorLeft:er.left,editorRight:er.right,editorTop:er.top,gridLeft:gr.left,gridTop:gr.top,gridWidth:gr.width,gridScroll:g.scrollWidth,gridClient:g.clientWidth};})()");
     assert(grid.gridWidth>0,'native drum grid hidden at '+w);
     if(!mobile) {

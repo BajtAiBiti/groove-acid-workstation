@@ -69,6 +69,24 @@
       } catch (e) {}
     }
 
+
+    const projectStopped=()=>window.GrooveImportBridge?.canLoad?.()===true&&!window.GrooveSongImport?.ownsTransport?.()&&!window.GrooveOneFile?.ownsTransport?.();
+    function portableSnapshot(){return {blocks:blocks.map(b=>({...b})),loop:!!document.getElementById('songLoopOn').checked,songMode:!!document.getElementById('songModeOn').checked,currentBlock:curBlockIdx};}
+    function validatePortable(p){
+      return !!p&&typeof p==='object'&&!Array.isArray(p)&&Object.keys(p).length===4&&['blocks','loop','songMode','currentBlock'].every(k=>Object.hasOwn(p,k))&&
+        Array.isArray(p.blocks)&&p.blocks.length>=1&&p.blocks.length<=256&&Array.from(p.blocks).every(b=>b&&typeof b==='object'&&!Array.isArray(b)&&Object.keys(b).length===3&&['slot','bars','label'].every(k=>Object.hasOwn(b,k))&&Number.isInteger(b.slot)&&b.slot>=0&&b.slot<8&&[1,2,4,8].includes(b.bars)&&typeof b.label==='string'&&b.label.length<=40)&&
+        typeof p.loop==='boolean'&&typeof p.songMode==='boolean'&&Number.isInteger(p.currentBlock)&&p.currentBlock>=0&&p.currentBlock<p.blocks.length;
+    }
+    function replacePortable(p){
+      if(!projectStopped()||!validatePortable(p))return false;
+      blocks=p.blocks.map(b=>({slot:b.slot,bars:b.bars,label:b.label}));curBlockIdx=p.currentBlock;barInBlock=0;boundaryStarted=false;window.GrooveScenes?.cancelArrangerQueue();
+      document.getElementById('songLoopOn').checked=p.loop;
+      const available=blocks.every(b=>window.GrooveScenes?.isStored(b.slot)===true);
+      document.getElementById('songModeOn').checked=p.songMode&&available;
+      renderTimeline();setStatus(p.songMode&&!available?'Song Mode disabled: one or more referenced scenes are empty.':'Portable arrangement restored; stopped, no scene triggered.');saveSong();return true;
+    }
+    window.GrooveArrangement=Object.freeze({portableSnapshot,validatePortable,replacePortable});
+
     function totalSongBars() {
       return blocks.reduce((sum, b) => sum + (Number(b.bars) || 1), 0);
     }

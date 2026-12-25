@@ -9,7 +9,7 @@
   const STAGES=[['import','ga-import-panel','1 · Import'],['inspect','song-inspection','2 · Inspect'],['match','ga-match-panel','3 · Compare'],['drums','ga-drum-blocks','4 · Drum Blocks']];
   const MIX=new Set(['grooveMixer','djFxStrip','masteringBar','macroMorphBar','lofiTapeBar','spectrumWrap','fx-rack','sidechainCtrl']);
   const STUDIO=new Set(['patternDock','songArrangerDock']);
-  const RESOURCE=new Set(['learn-mode','webMidiBar','ga-offline-status','ga-library-panel']);
+  const RESOURCE=new Set(['learn-mode','webMidiBar','ga-offline-status','ga-library-panel','ga-project-panel']);
   const own=(tag,text='',attrs={})=>{const el=doc.createElement(tag);if(text)el.textContent=text;for(const [k,v] of Object.entries(attrs))el.setAttribute(k,String(v));return el;};
   const get=id=>doc.getElementById(id);
   const write=(el,text)=>{if(el&&el.textContent!==text)el.textContent=text;};
@@ -171,9 +171,15 @@
     changing=true;
     // Exterior panels are appended after all original modules have mounted,
     // preserving their relative document order and existing node identities.
-    for(const id of ['fx-rack','learn-mode','ga-library-panel']){const el=get(id);if(el&&el.parentNode!==app)app.insertBefore(el,workbench);}
+    for(const id of ['fx-rack','learn-mode','ga-library-panel','ga-project-panel']){const el=get(id);if(el&&el.parentNode!==app)app.insertBefore(el,workbench);}
     for(const [,id] of STAGES)acceptStage(get(id));
     // Keep Song stage order stable when Drum Blocks mounts later.
+    const directory=get('v2-workspace')?.querySelector('.v2-workspace-directory');
+    const centerHeader=get('v2-command-center')?.querySelector('.v2-cc-header');
+    for(const [target,dest] of [['workstation-console',directory],['workstation-tabs',directory],['v2-workspace',directory],['v2-command-center',centerHeader]]){
+      const trigger=doc.querySelector('.v3-tutorial-trigger[data-ga-tutorial-target="'+target+'"]');
+      if(trigger&&dest&&trigger.parentNode!==dest)dest.appendChild(trigger);
+    }
     refreshTransport();refreshVisibility();addInfo();changing=false;
   }
   function navigateHash(){
@@ -192,6 +198,7 @@
       const b=button(label,()=>{setBank(key);app.scrollIntoView?.({block:'start',behavior:'auto'});},{class:'v4-bank-button','data-v4-bank-button':key,'aria-pressed':String(key===bank)});
       bankButtons.set(key,b);nav.appendChild(b);
     }
+    nav.appendChild(button('Project JSON',()=>{root.GroovePortableProjectUI?.open?.();},{id:'ga-project-open','aria-controls':'ga-project-panel'}));
     nav.appendChild(button('Load Sample Library',()=>{root.GrooveSampleInventoryUI?.open?.();},{id:'ga-library-open','aria-controls':'ga-library-panel'}));
     nav.appendChild(button('⌕ Controls',()=>{controlsOpen=!controlsOpen;refreshVisibility();},{id:'v4-controls-toggle','aria-controls':'v2-command-center','aria-expanded':'false'}));
     status=own('p','',{id:'v4-bank-status',role:'status'});nav.appendChild(status);
