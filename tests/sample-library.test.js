@@ -37,7 +37,7 @@ test('pending assignment cancellation blocks another index/load until it settles
 });
 test('actual folder/library UI entry with mocked picker and trusted actions; no source bytes or names in export',async()=>{
  class Node{constructor(t){this.tagName=t;this.children=[];this.events={};this.checked=false;this.value='';this.disabled=false;this.hidden=false;this.files=[];}appendChild(n){this.children.push(n);return n}replaceChildren(...nodes){this.children=nodes}addEventListener(t,fn){this.events[t]=fn}emit(t,trusted=true){return this.events[t]?.({isTrusted:trusted});}remove(){}click(){}}
- const ids='panel folder files authorized index clear export query category eligible lane summary status results previous next page'.split(' '),els=Object.fromEntries(ids.map(i=>[i,new Node(i)]));els.category.value='all';els.lane.value='drum:0';
+ const ids='panel folder files authorized index clear export query category eligible lane summary status results previous next page reference reference-ok reference-kind reference-origin match-shortlist match match-cancel match-status match-results'.split(' '),els=Object.fromEntries(ids.map(i=>[i,new Node(i)]));els.category.value='all';els.lane.value='drum:0';els['reference-kind'].value='isolated-drum';
  let calls=0,clear=0,token=null,blobText=null,bank=null;
  const root={document:{body:new Node('body'),getElementById:id=>els[id.replace('ga-library-','')],createElement:t=>new Node(t)},GrooveSampleInventory:api,GrooveImportBridge:{canLoad:()=>true},GrooveDrumLibrary:{loadOneShot:async(i,f,o)=>{assert.equal(i,2);assert.equal(f.name,'PrivateHat.wav');assert.equal(o.authorized,true);calls++;token=1;return true;},clearOneShot:()=>{clear++;token=null;},localSourceIdentity:()=>token},GrooveV4:{showBank:b=>bank=b},Blob:class{constructor(parts){blobText=parts.join('');}},URL:{createObjectURL:()=> 'blob:local',revokeObjectURL(){}},setTimeout:f=>f(),addEventListener(){}};
  vm.runInNewContext(fs.readFileSync(__dirname+'/../sample-library-ui.js','utf8'),root);
@@ -48,4 +48,20 @@ test('actual folder/library UI entry with mocked picker and trusted actions; no 
  const b=els.results.children[0].children.at(-1);await b.emit('click',false);assert.equal(calls,0);await b.emit('click');assert.equal(calls,1);
  els.export.emit('click');assert.match(blobText,/"fst": 1/);assert.doesNotMatch(blobText,/PrivateHat|PrivateFolder|preset\.fst/);
  els.folder.value='selected-folder';els.files.value='selected-files';els.query.value='PrivateHat';els.authorized.checked=false;els.authorized.emit('change');assert.equal(clear,1);assert.equal(els.results.children.length,0);assert.equal(els.folder.value,'');assert.equal(els.files.value,'');assert.equal(els.query.value,'');assert.equal(els.index.disabled,true);
+ // One-file selected reference uses an already-issued descriptor, no second picker read.
+ let sourceActive=true,sourceState='ready',describes=0,sourceClears=0,confirm=false,confirms=0;
+ const descriptor={status:'measured',duration:.15,rms:.2,centroidHz:1000},sourceRef={descriptor,sourceKind:'mixed'};
+ root.GrooveOneFile={ownsTransport:()=>sourceActive,snapshot:()=>({state:sourceActive?sourceState:'idle'}),ownsDescriptor:x=>sourceActive&&x===sourceRef,clear(){sourceClears++;sourceActive=false;root.GrooveSampleInventoryUI.clearOneFileReference();}};
+ root.GrooveAcidTranscription={isIssuedSampleDescriptor:x=>x===descriptor,async inspectSampleDescriptor(){describes++;return descriptor;}};
+ root.GrooveSourceSampleMatch={rank(ref,candidates){assert.equal(ref,descriptor);return {warning:'Mixed evidence only',results:candidates.map(x=>({id:x.id,status:'measured',distance:2,bandDifference:.01,temporalDifference:.02,durationRatio:1,rmsDeltaDb:0}))};}};
+ root.confirm=()=>{confirms++;return confirm;};
+ els.folder.files=[{...mock('PrivateHat.wav'),arrayBuffer:async()=>new ArrayBuffer(512)}];els.folder.emit('change');els.authorized.checked=true;els.authorized.emit('change');els.index.emit('click');
+ assert.equal(root.GrooveSampleInventoryUI.useOneFileReference({...sourceRef}),false);
+ assert.equal(root.GrooveSampleInventoryUI.useOneFileReference(sourceRef),true);assert.equal(els['reference-ok'].checked,true);assert.equal(els.match.disabled,false);
+ await els.match.emit('click');assert.equal(describes,1);assert.equal(calls,1);
+ let matchButton=els['match-results'].children.find(n=>n.tagName==='article').children.at(-1);assert.match(matchButton.textContent,/Clear source grid/);
+ await matchButton.emit('click');assert.equal(sourceClears,0);assert.equal(calls,1);assert.equal(confirms,1);
+ sourceState='playing';confirm=true;await matchButton.emit('click');assert.equal(sourceClears,0);assert.equal(calls,1);assert.equal(confirms,1);
+ sourceState='ready';confirm=true;await matchButton.emit('click');await new Promise(r=>setImmediate(r));assert.equal(sourceClears,1);assert.equal(calls,2);assert.equal(els['match-results'].children.length,0);
+
 });

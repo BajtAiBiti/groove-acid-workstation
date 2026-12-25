@@ -4,7 +4,7 @@
 })(typeof globalThis==='object'?globalThis:this,function(){
 'use strict';
 const LIMITS=Object.freeze({bytes:128*1024*1024,mp3Bytes:32*1024*1024,seconds:600,chapterSeconds:45,fft:8192,hop:2048,frames:14063});
-const issuedReports=new WeakSet();
+const issuedReports=new WeakSet(),issuedBuffers=new WeakMap();
 const UNK=()=>({status:'unknown',confidence:0});
 const clamp=x=>Math.max(0,Math.min(1,x));
 function readWav(bytes){
@@ -273,7 +273,7 @@ async function inspectAndDecode(bytes,{format='wav',authorized=false,signal,onPr
   const buffer=await decodeSource(bytes,{format,authorized,signal,maxDecodedBytes:256*1024*1024},false);
   abortCheck(signal);const count=buffer.length,rate=buffer.sampleRate,channels=buffer.numberOfChannels,data=Array.from({length:channels},(_,i)=>buffer.getChannelData(i));
   const report=await inspectPcm({count,rate,channels,duration:count/rate,sample:(i,c)=>data[c][i]},{signal,onProgress});
-  abortCheck(signal);return Object.freeze({report,buffer});
+  abortCheck(signal);issuedBuffers.set(buffer,report);return Object.freeze({report,buffer});
  });
 }
 async function inspectPcm(wav,{signal,onProgress}){
@@ -308,6 +308,57 @@ async function inspectPcm(wav,{signal,onProgress}){
   issuedReports.add(report);return report;
 }
 // Export only observations explicitly accepted by the user from this same authorized inspection.
+
+const issuedDescriptors=new WeakSet();
+async function inspectSampleDescriptor(bytes,{format,authorized=false,signal}={}){
+ return reserveAnalysis(async()=>{
+  if(authorized!==true||!(bytes instanceof ArrayBuffer)||bytes.byteLength>2*1024*1024||!['wav','mp3'].includes(format))throw Error('Confirm an authorized local WAV/MP3 clip up to 2 MiB.');
+  abortCheck(signal);
+  const copy=bytes.slice(0),meta=format==='wav'?readWav(copy):readMp3(copy);
+  if(meta.duration>3+(format==='mp3'?11520/meta.rate:0))throw Error('Reference and candidate clips must be no more than three seconds.');
+  const pcm=format==='wav'?meta:await decodeMp3(copy,meta,signal);
+  if(pcm.duration>3||pcm.count*pcm.channels*4>2*1024*1024)throw Error('Decoded clip exceeds duration or memory limits.');
+  return measureClipPcm(pcm,signal);
+ });
+}
+async function measureClipPcm(pcm,signal){
+  let energy=0,peak=0;const quarter=[0,0,0,0],bands=[0,0,0],N=LIMITS.fft,re=new Float64Array(N),im=new Float64Array(N);let centroidNum=0,centroidDen=0;
+  // Measure only the actual sample positions. Zero fill scratch FFT arrays mathematically;
+  // this is not padded source audio and is never rendered or returned.
+  for(let start=0;start<pcm.count;start+=N){
+   abortCheck(signal);const actual=Math.min(N,pcm.count-start);
+   for(let ch=0;ch<pcm.channels;ch++){
+    re.fill(0);im.fill(0);let blockEnergy=0;
+    for(let j=0;j<actual;j++){const v=pcm.sample(start+j,ch),q=Math.min(3,Math.floor((start+j)*4/pcm.count)),e=v*v;
+     energy+=e;blockEnergy+=e;quarter[q]+=e;peak=Math.max(peak,Math.abs(v));
+     re[j]=v*(actual>1?.5-.5*Math.cos(2*Math.PI*j/(actual-1)):1);
+    }
+    if(actual<128||blockEnergy===0)continue;
+    fftPower(re,im);
+    for(let k=1;k<N/2;k++){const hz=k*pcm.rate/N;if(hz<40||hz>=7500)continue;
+     const e=(re[k]*re[k]+im[k]*im[k])/(N*N);bands[hz<150?0:hz<1800?1:2]+=e;centroidNum+=hz*e;centroidDen+=e;}
+   }
+   await new Promise(r=>setTimeout(r,0));
+  }
+  abortCheck(signal);const rms=Math.sqrt(energy/(pcm.count*pcm.channels)),total=bands.reduce((a,b)=>a+b,0),measured=rms>=.001&&total>1e-12;
+  const result=Object.freeze({format:'groove-sample-descriptor-v1',status:measured?'measured':'unknown',duration:pcm.duration,rms,peak,
+   bandShares:measured?Object.freeze(bands.map(x=>x/total)):null,quarterEnergy:measured&&energy>0?Object.freeze(quarter.map(x=>x/energy)):null,
+   centroidHz:measured&&centroidDen>0?centroidNum/centroidDen:null,
+   reason:measured?'Actual clip scalar measurements, not instrument identity or isolated part.':'Silence or insufficient spectral evidence.'});
+  issuedDescriptors.add(result);return result;
+}
+async function inspectIssuedSourceSlice(buffer,report,start,end,{authorized=false,signal}={}){
+ return reserveAnalysis(async()=>{
+  if(authorized!==true||!buffer||issuedBuffers.get(buffer)!==report||!issuedReports.has(report))throw Error('Use an authorized original issued source buffer and report.');
+  const frame=report.frames.find(f=>f.start===start&&f.end===end&&f.status==='observed'&&f.percussion?.status==='candidate');
+  if(!frame||!Number.isFinite(start)||!Number.isFinite(end)||start<0||end>report.duration||end<=start||end-start>3)throw Error('Choose an actual observed source interval.');
+  abortCheck(signal);const rate=buffer.sampleRate,channels=buffer.numberOfChannels,first=Math.round(start*rate),last=Math.round(end*rate),count=last-first;
+  if(first<0||last>buffer.length||count<=0||count/rate>3||count*channels*4>2*1024*1024)throw Error('Source interval is outside bounds.');
+  const data=Array.from({length:channels},(_,i)=>buffer.getChannelData(i));
+  return measureClipPcm({count,rate,channels,duration:count/rate,sample:(i,c)=>data[c][first+i]},signal);
+ });
+}
+
 function reviewExport(report,accepted,{authorized=false}={}){
   if(authorized!==true||!report||!issuedReports.has(report)||!Array.isArray(accepted))throw Error('Authorized inspection and explicit review required.');
   if(accepted.length>LIMITS.frames*3)throw Error('Too many review selections.');
@@ -320,5 +371,5 @@ function reviewExport(report,accepted,{authorized=false}={}){
   }
   return {format:'groove-reviewed-observations-v1',duration:report.duration,warning:report.warning,observations:rows};
 }
-return Object.freeze({LIMITS,readWav,readMp3,inspectWav,inspectAudio,inspectAndDecode,decodeImportedSource,decodeAuthorizedOneShot,isIssuedReport:report=>!!report&&issuedReports.has(report),chordCandidate,bassCandidate,createFluxDetector,reviewExport});
+return Object.freeze({LIMITS,readWav,readMp3,inspectWav,inspectAudio,inspectAndDecode,decodeImportedSource,decodeAuthorizedOneShot,inspectSampleDescriptor,inspectIssuedSourceSlice,isIssuedSampleDescriptor:d=>!!d&&issuedDescriptors.has(d),isIssuedReport:report=>!!report&&issuedReports.has(report),chordCandidate,bassCandidate,createFluxDetector,reviewExport});
 });

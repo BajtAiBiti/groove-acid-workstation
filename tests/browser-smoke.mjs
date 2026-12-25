@@ -143,18 +143,30 @@ try {
  assert.notEqual(afterBpm,beforeBpm,'rotary drag did not update native BPM range; trace '+JSON.stringify(await evalJs('window.__gaRotaryTrace')));
  assert.equal(await evalJs("document.querySelector('#v2-live-slot #mobile-live-open')!==null"),true,'Live mode button missing');
  console.log('PASS V2 functional rotary, native range and direct Live mode entry');
- await click('#v4-controls-toggle');
+ await evalJs("(()=>{window.__gaControlsTrace=[];for(const type of ['pointerdown','pointerup','click'])window.addEventListener(type,ev=>{if(window.__gaControlsTrace.length<12)window.__gaControlsTrace.push({type:ev.type,tag:ev.target.tagName,id:ev.target.id,control:!!ev.target.closest?.('#v4-controls-toggle'),trusted:ev.isTrusted,x:ev.clientX,y:ev.clientY,expanded:document.getElementById('v4-controls-toggle')?.getAttribute('aria-expanded')});},{capture:true,passive:true});})()");
+ const ccClickPoint=await click('#v4-controls-toggle');
+ const ccTrace=await evalJs('window.__gaControlsTrace');
+ console.log('Controls trusted pointer trace',JSON.stringify({point:ccClickPoint,events:ccTrace}));
+ const ccState=await evalJs("(()=>{const b=document.getElementById('v4-controls-toggle'),p=document.getElementById('v2-command-center'),h=document.getElementById('workstation-console');return {expanded:b?.getAttribute('aria-expanded'),panelClass:p?.className,panelDisplay:getComputedStyle(p).display,panelRects:p.getClientRects().length,headerClass:h?.className,view:window.GrooveV4.getView(),matches:[...p.querySelectorAll('input[aria-label=Tempo]')].map(e=>({disabled:e.disabled,rects:e.getClientRects().length,rowHidden:e.closest('.v2-cc-row')?.hidden,rowClass:e.closest('.v2-cc-row')?.className,parents:[e,e.parentElement,p,p.parentElement].map(x=>({id:x.id,cls:x.className,display:getComputedStyle(x).display}))})),bpmDisabled:document.getElementById('bpm').disabled,group:p.querySelector('.v2-cc-group[aria-pressed=true]')?.textContent};})()");
+ console.log('CC after toggle',JSON.stringify(ccState));
+ assert.equal(ccState.expanded,'true','Controls did not open; pointer trace '+JSON.stringify(ccTrace));
+ assert.ok(ccTrace.some(e=>e.type==='click'&&e.control&&e.trusted),'No trusted Controls click event; pointer trace '+JSON.stringify(ccTrace));
+ assert.equal(ccState.panelRects>0,true,'Controls drawer hidden');
+ assert.equal(ccState.matches.filter(x=>x.rects&&!x.disabled).length,1,'Expected one visible native Tempo proxy');
  await waitFor("document.querySelectorAll('#v2-command-center input[data-cc-proxy]').length>30",'command centre discovers native controls');
- const ccTempo='#v2-command-center input[aria-label="Tempo"]';
+ const ccTempo='#v2-command-center .v2-cc-row:not([hidden]) input[aria-label="Tempo"]';
  await waitFor("document.querySelector("+JSON.stringify(ccTempo)+").value===document.getElementById('bpm').value",'native tempo sync');
  const beforeProxy=await evalJs("document.getElementById('bpm').value");
- const cp=await evalJs("(()=>{const e=document.querySelector("+JSON.stringify(ccTempo)+");e.scrollIntoView({block:'center'});const r=e.getBoundingClientRect();return {x:r.x+r.width*.22,y:r.y+r.height*.5}})()");
- await send('Input.dispatchMouseEvent',{type:'mousePressed',x:cp.x,y:cp.y,button:'left',clickCount:1});
- await send('Input.dispatchMouseEvent',{type:'mouseReleased',x:cp.x,y:cp.y,button:'left',clickCount:1});
- assert.notEqual(await evalJs("document.getElementById('bpm').value"),beforeProxy,'command centre slider did not change original tempo');
+ const ccFraction=await evalJs(`(()=>{const e=document.querySelector(${JSON.stringify(ccTempo)});return (Number(e.value)-Number(e.min))/(Number(e.max)-Number(e.min))>.5?.22:.78;})()`);
+ await evalJs(`(()=>{window.__gaCcTrace=[];for(const type of ['pointerdown','pointerup','input','change'])window.addEventListener(type,e=>{if(window.__gaCcTrace.length<16)window.__gaCcTrace.push({type:e.type,tag:e.target.tagName,id:e.target.id,proxy:e.target.hasAttribute?.('data-cc-proxy'),trusted:e.isTrusted,value:e.target.value,x:e.clientX,y:e.clientY});},true);})()`);
+ const cp=await click(ccTempo,ccFraction);
+ assert.notEqual(await evalJs("document.getElementById('bpm').value"),beforeProxy,'command centre slider did not change original tempo; hit '+JSON.stringify(cp)+' trace '+JSON.stringify(await evalJs('window.__gaCcTrace')));
  assert.equal(await evalJs("document.querySelector("+JSON.stringify(ccTempo)+").value"),await evalJs("document.getElementById('bpm').value"));
- await send('Input.dispatchMouseEvent',{type:'mousePressed',x:cp.x,y:cp.y,button:'right',clickCount:1});
- await send('Input.dispatchMouseEvent',{type:'mouseReleased',x:cp.x,y:cp.y,button:'right',clickCount:1});
+ const rp=await evalJs(`(()=>{const e=document.querySelector(${JSON.stringify(ccTempo)}),r=e.getBoundingClientRect(),x=r.x+r.width*${ccFraction},y=r.y+r.height/2,hit=document.elementFromPoint(x,y);return {x,y,hit:hit===e||e.contains(hit),target:hit?.tagName+' '+hit?.id+' '+String(hit?.className)};})()`);
+ assert(rp.hit,'command centre context target occluded: '+JSON.stringify(rp));
+ await send('Input.dispatchMouseEvent',{type:'mouseMoved',x:rp.x,y:rp.y});
+ await send('Input.dispatchMouseEvent',{type:'mousePressed',x:rp.x,y:rp.y,button:'right',buttons:2,clickCount:1});
+ await send('Input.dispatchMouseEvent',{type:'mouseReleased',x:rp.x,y:rp.y,button:'right',buttons:0,clickCount:1});
  await waitFor("!document.getElementById('v2-command-menu').hidden",'command centre right click menu');
  assert.equal(await evalJs("Array.from(document.querySelectorAll('#v2-command-menu button')).some(b=>b.textContent.includes('Locate original'))"),true);
  await send('Input.dispatchKeyEvent',{type:'keyDown',key:'Escape',code:'Escape',windowsVirtualKeyCode:27});
@@ -232,6 +244,10 @@ try {
  assert.equal(await evalJs("document.querySelector('#ga-library-folder')?.hasAttribute('webkitdirectory')"),true);
  assert.equal(await evalJs("document.querySelector('#ga-library-index')?.disabled"),true);
  assert.equal(await evalJs("document.querySelector('#ga-library-results')?.children.length"),0);
+ assert.equal(await evalJs("document.querySelector('#ga-library-match')?.disabled"),true);
+ assert.equal(await evalJs("document.querySelector('#ga-library-reference')?.files.length"),0);
+ assert.equal(await evalJs("document.querySelector('#ga-db-match-source')?.disabled"),true);
+
  assert.equal(await evalJs('window.__gaAudioAttempts'),0);
  await click('[data-v4-bank-button="resources"]');
  // Learn panel exists; explicit navigation into an existing tab, no transport actions.
@@ -280,7 +296,7 @@ try {
  await click('#ga-one-clear-clips');assert.equal(await evalJs("!window.GrooveOneFile.ownsTransport()&&document.querySelector('#ga-db-editor').hidden&&window.__gaAudioAttempts===0"),true);
  await evalJs('window.OfflineAudioContext=window.__gaBlockedOffline');
  console.log('PASS one-file native picker and trusted authorization: one mock decode, automatic source grid, no audio');
- assert.equal(await evalJs("window.GrooveV4.getView().bank"),'studio');
+ assert.equal(await evalJs('window.GrooveV4.getView().bank'),'studio');
  await click('[data-v4-bank-button="song"]');
  await click('[data-v4-stage-button="match"]');
  assert.equal(await evalJs("document.querySelector('#ga-match-panel').open"),true);
@@ -331,6 +347,51 @@ try {
  assert(widths.grid>widths.gridWidth,'mobile step grid does not provide room for scrolling');
  assert.equal(await evalJs('window.__gaAudioAttempts'),0);
  console.log('PASS phone-sized Live dialog and scrollable drum grid');
+ // V4.4 wide-console acceptance: exercise real bank/stage buttons at each
+ // viewport. click() verifies elementFromPoint before trusted CDP input.
+ // Do not touch Play, sample sources, sequencer cells or audio parameters.
+ async function checkWideGeometry(label,desktop) {
+  const box=await evalJs("(()=>{const a=document.querySelector('.app'),b=document.body,r=a.getBoundingClientRect(),c=getComputedStyle(b);return {viewport:innerWidth,page:document.documentElement.scrollWidth,appWidth:r.width,available:b.clientWidth-parseFloat(c.paddingLeft)-parseFloat(c.paddingRight),left:r.left,right:r.right};})()");
+  assert(box.page<=box.viewport+2,'horizontal page overflow '+label+': '+JSON.stringify(box));
+  if(desktop) {
+   assert(Math.abs(box.appWidth-box.available)<=3,'wide app does not fill available desktop width '+label+': '+JSON.stringify(box));
+   assert(box.appWidth>=box.viewport-70,'desktop gutters unexpectedly wide '+label+': '+JSON.stringify(box));
+  }
+  assert.equal(await evalJs('window.__gaAudioAttempts'),0,'unexpected audio attempt '+label);
+  return box;
+ }
+ for(const [w,h,mobile] of [[1440,900,false],[1920,1080,false],[2560,1440,false],[320,740,true],[390,844,true]]) {
+  await dims(w,h,mobile);await sleep(100);
+  for(const bank of ['studio','mix','resources','song']) {
+   await click('[data-v4-bank-button="'+bank+'"]');
+   assert.equal(await evalJs('window.GrooveV4.getView().bank'),bank);
+   await checkWideGeometry(w+' '+bank,!mobile);
+   if(bank==='studio') {
+    await click('.tabs button[data-tab="drums"]');
+    const grid=await evalJs("(()=>{const e=document.getElementById('drumVoiceEditor'),g=document.getElementById('drumLanes'),er=e.getBoundingClientRect(),gr=g.getBoundingClientRect();return {editorLeft:er.left,editorRight:er.right,editorTop:er.top,gridLeft:gr.left,gridTop:gr.top,gridWidth:gr.width,gridScroll:g.scrollWidth,gridClient:g.clientWidth};})()");
+    assert(grid.gridWidth>0,'native drum grid hidden at '+w);
+    if(!mobile) {
+     assert(grid.editorRight<=grid.gridLeft+2&&Math.abs(grid.editorTop-grid.gridTop)<=8,'wide drum editor/grid not side-by-side '+w+': '+JSON.stringify(grid));
+    } else {
+     assert(grid.gridScroll>grid.gridClient,'nested mobile sequencer scroll missing '+w+': '+JSON.stringify(grid));
+    }
+    await checkWideGeometry(w+' Studio drums',!mobile);
+   }
+   if(bank==='song') {
+    for(const stage of ['import','inspect','match','drums']) {
+     await click('[data-v4-stage-button="'+stage+'"]');
+     assert.equal(await evalJs('window.GrooveV4.getView().stage'),stage);
+     await checkWideGeometry(w+' Song '+stage,!mobile);
+    }
+   }
+  }
+  console.log('PASS full-width bank/stage hit targets and no page overflow at '+w+'px; no audio');
+ }
+ // Restore the existing smoke test's phone-sized stopped Studio view.
+ await dims(390,844,true);
+ await click('[data-v4-bank-button="studio"]');
+ await click('.tabs button[data-tab="drums"]');
+ assert.equal(await evalJs('window.__gaAudioAttempts'),0);
  // Verify actual service-worker lifecycle and offline reload on localhost.
  await waitFor("navigator.serviceWorker.getRegistration().then(r=>Boolean(r&&r.active))",'offline install',20000);
  await send('Page.reload',{ignoreCache:false});

@@ -113,6 +113,7 @@
   <link rel="stylesheet" href="one-file.css" />
   <link rel="stylesheet" href="v4-sound-library-ui.css" />
   <link rel="stylesheet" href="sample-library.css" />
+  <link rel="stylesheet" href="v44-wide-console.css" />
   <link rel="manifest" href="app.webmanifest" />
   <link rel="apple-touch-icon" href="app-icon-192.png" />
   <meta name="theme-color" content="#1b1e20" />
@@ -248,6 +249,12 @@
 <label>Assign selection to <select id="ga-library-lane" disabled><optgroup label="Drums"><option value="drum:0">Kick</option><option value="drum:1">Snare / clap</option><option value="drum:2">Closed hat</option><option value="drum:3">Open hat</option><option value="drum:4">Rim / Perc</option></optgroup><optgroup label="Polymeter"><option value="poly:0">Polymeter 1</option><option value="poly:1">Polymeter 2</option><option value="poly:2">Polymeter 3</option></optgroup></select></label>
 <p>Stop Studio and exit Import or one-file mode before loading. Loading a selected source changes only that lane's one-shot, not steps or patterns. Clear removes only matching loaded library sources; independently replaced sources remain. Folder selections are never saved.</p>
 <div class="ga-library-actions"><button type="button" id="ga-library-previous" disabled>Previous</button><span id="ga-library-page"></span><button type="button" id="ga-library-next" disabled>Next</button></div><div id="ga-library-results"></div>
+<section id="ga-library-match-panel" aria-label="Local source sample matching"><h3>Match an authorized reference clip</h3>
+<p>Choose a short actual clip from your own/authorized source (WAV/MP3, up to 2 MiB and 3 seconds). Best for an isolated drum hit or isolated bass clip. A mixed recording has mixed evidence, not identified instruments. No 303 or drum pattern reconstruction, no .fst decoding, no generated or missing hits.</p>
+<p id="ga-library-reference-origin"></p><label>Reference clip <input id="ga-library-reference" type="file" accept=".wav,.mp3,audio/wav,audio/mpeg"></label><label><input id="ga-library-reference-ok" type="checkbox"> I own this reference clip or have permission to inspect it locally.</label>
+<label>Reference type (your description) <select id="ga-library-reference-kind"><option value="isolated-drum">Isolated drum clip</option><option value="isolated-bass">Isolated bass / 303 clip</option><option value="mixed">Mixed source clip</option></select></label>
+<p id="ga-library-match-shortlist"></p><div class="ga-library-actions"><button type="button" id="ga-library-match" disabled>Match local shortlist (up to 8)</button><button type="button" id="ga-library-match-cancel" disabled>Cancel comparison</button></div><p id="ga-library-match-status" role="status" aria-live="polite">Choose an authorized short reference clip and compare a shortlist.</p><div id="ga-library-match-results"></div></section>
+
 </div></details>
 
 
@@ -310,7 +317,7 @@
 <div class="ga-db-actions" id="ga-db-bars" aria-label="Choose bar in selected block"></div>
 <section id="ga-one-clip-controls" hidden><h3>Source clip sequencer</h3><p id="ga-one-play-status" role="status" aria-live="polite"></p><p>Grid BPM is the Studio setting, not detected. Main Play plays the selected four-bar block using the highest-score included original slice per step, trimmed to step length. Other candidates remain editable. Mixed clips may contain vocals or other instruments.</p><div id="ga-one-grid" aria-label="Compact editable source steps"></div><p>● included source · ◇ excluded/muted · ? unknown. Select a step to edit its existing candidates.</p><button id="ga-one-compare" type="button">Compare edited block with original</button><p id="ga-one-comparison" role="status">Ready after source edit. No second upload needed.</p><button id="ga-one-clear-clips" type="button">Clear source and return to Studio</button></section><p id="ga-db-legend">● observed candidate · ◇ edited location · ? unknown. Cell: count · highest heuristic score /100.</p>
 <div class="ga-db-scroll"><div id="ga-db-grid" role="group" aria-label="16-step source candidate grid"></div></div><p id="ga-db-cell" role="status">Select a cell to inspect source candidates.</p><div id="ga-db-events" class="ga-db-actions" aria-label="Candidates in selected cell"></div><div id="ga-db-unplaced"></div>
-<section id="ga-db-detail" hidden aria-label="Selected candidate"><h3>Selected source observation</h3><p id="ga-db-original"></p><p id="ga-db-current"></p><label>Destination step (absolute, starting at 1) <input id="ga-db-dest" type="number" min="1" step="1"></label><div class="ga-db-actions"><button id="ga-db-move" type="button">Move to step</button><button id="ga-db-mute" type="button">Mute</button><button id="ga-db-unmute" type="button">Unmute</button><button id="ga-db-exclude" type="button">Exclude / delete from draft</button><button id="ga-db-restore" type="button">Restore source mapping</button></div></section>
+<section id="ga-db-detail" hidden aria-label="Selected candidate"><h3>Selected source observation</h3><p id="ga-db-original"></p><p id="ga-db-current"></p><label>Destination step (absolute, starting at 1) <input id="ga-db-dest" type="number" min="1" step="1"></label><div class="ga-db-actions"><button id="ga-db-move" type="button">Move to step</button><button id="ga-db-mute" type="button">Mute</button><button id="ga-db-unmute" type="button">Unmute</button><button id="ga-db-exclude" type="button">Exclude / delete from draft</button><button id="ga-db-restore" type="button">Restore source mapping</button><button id="ga-db-match-source" type="button" disabled>Match selected original source clip</button></div></section>
 <p>Edits affect only this review draft: original source label and timestamp are preserved. No new hits are added and no audio or MIDI is created.</p><button id="ga-db-export" type="button">Download editable draft JSON</button></section></div></details>
   <script src="v4-sound-library-ui.js"></script>
   <script src="v4-workspace.js"></script>
@@ -375,6 +382,7 @@
   <script src="song-import-ui.js"></script>
   <script src="one-file.js"></script>
   <script src="one-file-ui.js"></script>
+  <script src="source-sample-match.js"></script>
   <script src="sample-library.js"></script>
   <script src="sample-library-ui.js"></script>
   <script src="offline.js"></script>

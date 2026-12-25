@@ -16,15 +16,15 @@ function categoryFor(label){
 const ext=f=>String(f?.name||'').toLowerCase().match(/\.([a-z0-9]+)$/)?.[1]||'other';
 const safeLabel=(s,n)=>String(s||'').slice(0,n);
 const validLane=(kind,index)=>Number.isInteger(index)&&(kind==='drum'&&index>=0&&index<5||kind==='poly'&&index>=0&&index<3);
-function createSession({canLoad=()=>false,load,clear,identity=()=>undefined,onChange=()=>{}}={}){
+function createSession({canLoad=()=>false,canMatch=canLoad,load,clear,identity=()=>undefined,describe,rank,validateDescriptor,onChange=()=>{}}={}){
  let generation=0,authorized=false,rows=[],entries=new Map(),types={},counts={},pending=null;
  const assigned=new Map();
  function totals(){return {total:Object.values(types).reduce((a,b)=>a+b,0),audio:rows.length,eligible:rows.filter(r=>r.eligible).length,unsupportedFst:types.fst||0,types:{...types},categories:{...counts}};}
- function state(){return {authorized,pending:!!pending,...totals()};}
+ function state(){return {authorized,pending:!!pending,matching:pending?.kind==='match',...totals()};}
  function emit(){onChange(state());}
  function revoke(){
   ++generation;authorized=false;rows=[];entries.clear();types={};counts={};
-  if(pending){try{clear?.(pending.kind,pending.index);}catch{}}
+  if(pending?.kind==='match')pending.controller.abort();else if(pending){try{clear?.(pending.kind,pending.index);}catch{}}
   for(const a of assigned.values()){
    // If a driver supports identity, clear only the same loaded source. Never save any identity to JSON.
    try{const current=identity(a.kind,a.index);if(a.identity===undefined||current===a.identity)clear?.(a.kind,a.index);}catch{}
@@ -70,12 +70,51 @@ function createSession({canLoad=()=>false,load,clear,identity=()=>undefined,onCh
    return false;
   }finally{pending=null;emit();}
  }
+
+ function cancelMatch(){if(pending?.kind==='match'){pending.controller.abort();return true;}return false;}
+ async function match(reference,ids,{authorized:permission=false,sourceKind,referenceDescriptor=null,onProgress=()=>{}}={}){
+  if(permission!==true||!authorized)throw Error('Confirm authorization for the local reference and library.');
+  if(pending)throw Error('Wait for the previous local operation to settle.');
+  if(!canMatch())throw Error('Stop Studio and source playback before comparing clips.');
+  if(typeof describe!=='function'||typeof rank!=='function')throw Error('Local descriptor matcher unavailable.');
+  if(!['isolated-drum','isolated-bass','mixed'].includes(sourceKind))throw Error('Choose the kind of reference clip you supplied.');
+  if(!Array.isArray(ids)||ids.length<1||ids.length>8||new Set(ids).size!==ids.length)throw Error('Choose one to eight distinct local shortlist entries.');
+  const candidates=ids.map(id=>({row:rows.find(x=>x.id===id),file:entries.get(id)}));
+  if(candidates.some(x=>!x.row?.eligible||!x.file))throw Error('Shortlist contains a missing or ineligible file.');
+  const validFile=f=>f&&['wav','mp3'].includes(ext(f))&&Number.isInteger(f.size)&&f.size>0&&f.size<=LIMITS.bytes&&typeof f.arrayBuffer==='function';
+  if(referenceDescriptor){if(typeof validateDescriptor!=='function'||!validateDescriptor(referenceDescriptor))throw Error('Use an original issued source descriptor.');}else if(!validFile(reference))throw Error('Choose an authorized WAV/MP3 reference clip up to 2 MiB and three seconds.');
+  const run=generation,controller=new AbortController();pending={kind:'match',controller};emit();
+  const live=()=>run===generation&&authorized&&!controller.signal.aborted&&canMatch();
+  const read=async f=>{
+   if(!live())return null;
+   const bytes=await f.arrayBuffer();if(!live())return null;
+   if(!(bytes instanceof ArrayBuffer)||bytes.byteLength!==f.size)throw Error('Selected file size changed.');
+   const descriptor=await describe(bytes,{format:ext(f),authorized:true,signal:controller.signal});
+   return live()?descriptor:null;
+  };
+  try{
+   if(!live())return null;const ref=referenceDescriptor||await read(reference);if(!ref||!live())return null;onProgress(1,candidates.length+1);
+   const descriptors=[],skipped=[];
+   for(let i=0;i<candidates.length;i++){
+    if(!live())return null;const item=candidates[i];
+    try{const descriptor=await read(item.file);if(!descriptor)return null;descriptors.push({id:item.row.id,descriptor});}
+    catch(error){if(!live())return null;skipped.push({id:item.row.id,name:item.row.name,reason:String(error?.message||'Not measurable.')});}
+    onProgress(i+2,candidates.length+1);
+   }
+   if(!live())return null;
+   const ranking=descriptors.length?rank(ref,descriptors,{authorized:true,sourceKind}):null;
+   if(!live())return null;
+   const names=new Map(candidates.map(x=>[x.row.id,x.row.name]));
+   return Object.freeze({reference:ref,ranking,results:Object.freeze((ranking?.results||[]).map(x=>Object.freeze({...x,name:names.get(x.id)}))),skipped:Object.freeze(skipped.map(x=>Object.freeze(x))),sourceKind,shortlistCount:candidates.length});
+  }catch(error){if(!live())return null;throw error;}
+  finally{pending=null;emit();}
+ }
  function exportCounts(){
   if(!authorized)throw Error('No authorized sample library loaded.');
   const t=totals();return Object.freeze({format:'groove-local-inventory-counts-v1',total:t.total,audio:t.audio,eligibleForOneShot:t.eligible,unsupportedFst:t.unsupportedFst,
     types:Object.freeze(t.types),categories:Object.freeze(t.categories),warning:'Category guesses use filenames/folder labels only; audio duration/content not inspected. Obvious vocal labels are excluded from one-shot assignment. No paths, filenames, source audio or project data.'});
  }
- return Object.freeze({index,search,assign,revoke,state,exportCounts});
+ return Object.freeze({index,search,assign,match,cancelMatch,revoke,state,exportCounts});
 }
 return Object.freeze({LIMITS,CATEGORIES,categoryFor,createSession});
 });
