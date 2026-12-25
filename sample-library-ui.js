@@ -11,16 +11,24 @@ let selected=null,page=0,lastState,matchOutput=null,matchEpoch=0,oneFileReferenc
 const status=message=>{$('status').textContent=message;};
 const core=api.createSession({canLoad,canMatch,load:(kind,index,file,options)=>device(kind).loadOneShot(index,file,options),
   clear:(kind,index)=>device(kind)?.clearOneShot?.(index),identity:(kind,index)=>device(kind)?.localSourceIdentity?.(index),
-  preflightWav:typeof root.GrooveAcidTranscription?.preflightWavFile==='function'?(file,options)=>root.GrooveAcidTranscription.preflightWavFile(file,options):undefined,
+  prepareFile:root.V5Codec?.prepare,
+  preflightWav:root.V5Codec?.inspect || (typeof root.GrooveAcidTranscription?.preflightWavFile==='function'?(file,options)=>root.GrooveAcidTranscription.preflightWavFile(file,options):undefined),
   describe:(bytes,options)=>root.GrooveAcidTranscription.inspectSampleDescriptor(bytes,options),adjustDescribe:(bytes,options)=>root.GrooveAcidTranscription.inspectAdjustedSampleDescriptors(bytes,options),rank:(a,b,options)=>root.GrooveSourceSampleMatch.rank(a,b,options),validateDescriptor:d=>root.GrooveAcidTranscription?.isIssuedSampleDescriptor?.(d)===true,
   onChange:s=>{lastState=s;render();}});
 function shortlist(){if(!core.state().authorized)return [];return core.search({query:$('query').value,category:$('category').value,page,eligibleOnly:$('eligible').checked}).items.filter(x=>x.eligible).slice(0,8);}
-const adjustmentFields=['tune','decay','level','low','high'];
+const adjustmentFields=['velocity','tune','decay','level','low','high'];
 function laneSettings(){
  const [kind,i]=String($('lane').value).split(':'),index=Number(i),key=kind==='drum'?['kick','snare','ch','oh','perc'][index]:kind==='poly'&&index>=0&&index<3?'poly'+(index+1):null;
  const mix=root.GrooveMixer?.snapshot?.().channels?.[key],audible=root.GrooveMixer?.isChannelAudible?.(key),voice=kind==='drum'?root.GrooveDrumControls?.getVoice?.(index):{tune:0,decay:1};
  if(!key||!mix||!voice||typeof audible!=='boolean')return null;
- const settings={kind,audible,tune:voice.tune,decay:voice.decay,velocity:kind==='drum'?1:.5,level:mix.level,low:mix.low,high:mix.high};
+ const step=Number(d.getElementById('drumEditStep')?.value);
+ const stepValid=Number.isInteger(step)&&step>=0&&step<16;
+ const stepEnabled=kind==='drum'&&stepValid&&typeof laneState!=='undefined'&&typeof laneState[index]?.steps?.[step]!=='undefined'?!!laneState[index].steps[step]:null;
+ const explicit=kind==='drum'?root.GrooveDrumControls?.getVelocity?.(index,step):null;
+ const groove=kind==='drum'&&explicit==null&&Number.isInteger(step)&&typeof root.getStepVelNorm==='function'
+  ?root.getStepVelNorm(index,step,true):null;
+ const trackAudible=kind==='drum'?root.isDrumAudible?.(index):root.isPolyAudible?.(index);
+ const settings={kind,audible:audible&&trackAudible!==false,groove,step:kind==='drum'&&stepValid?step:null,stepEnabled,grooveFallback:kind==='drum'&&explicit==null,tune:voice.tune,decay:voice.decay,velocity:kind==='drum'?(explicit??groove??1):.5,level:mix.level,low:mix.low,high:mix.high};
  return adjustmentFields.every(k=>Number.isFinite(settings[k]))?settings:null;
 }
 function closeAdjustment(){++adjustEpoch;adjustTarget=null;if($('adjust-panel')){$('adjust-panel').hidden=true;$('adjust-status').textContent='';}}
@@ -30,8 +38,8 @@ function validAdjustment(t){
 function openAdjustment(row,output,reference){
  if(!$('adjust-panel')||!canMatch()||core.state().pending||!core.state().authorized||!$('authorized').checked||!$('reference-ok').checked||matchOutput!==output||oneFileReference!==reference||!output.results.includes(row)||row.status!=='measured'||(reference&&!root.GrooveOneFile?.ownsDescriptor?.(reference)))return;
  const current=laneSettings();if(!current){status('Lane adjustment estimate unavailable for current controls.');return;}
- adjustTarget={row,output,reference,current,lane:$('lane').value};$('adjust-panel').hidden=false;$('adjust-target').textContent=row.name+' · '+adjustTarget.lane+(current.audible?'':' · Current lane muted or inaudible.');
- for(const k of adjustmentFields){$('adjust-'+k).value=String(current[k]);$('adjust-'+k).disabled=current.kind==='poly'&&(k==='tune'||k==='decay');}
+ adjustTarget={row,output,reference,current,lane:$('lane').value};$('adjust-panel').hidden=false;$('adjust-target').textContent=row.name+' · '+adjustTarget.lane+(current.kind==='drum'?' · '+(current.step==null?'step unavailable':('step '+(current.step+1)+(current.stepEnabled===true?' enabled':current.stepEnabled===false?' disabled':' status unknown')))+' · hypothetical candidate hit'+(current.grooveFallback?(current.groove==null?' · unknown groove, assuming full hit':' · groove velocity for a hit on this step'):' · explicit step velocity'):' · fixed half velocity')+(current.audible?'':' · Current lane muted or inaudible.');
+ for(const k of adjustmentFields){$('adjust-'+k).value=String(current[k]);$('adjust-'+k).disabled=current.kind==='poly'&&(k==='velocity'||k==='tune'||k==='decay');}
  $('adjust-status').textContent='Enter preview values; lane settings remain unchanged.';$('adjust-panel').scrollIntoView?.({block:'start'});
 }
 if($('adjust-panel')){
@@ -42,16 +50,33 @@ if($('adjust-panel')){
  $('lane').addEventListener('change',()=>{if(adjustTarget)core.cancelMatch();closeAdjustment();});
  $('adjust-run').addEventListener('click',async e=>{
   if(!e.isTrusted||core.state().pending)return;const t=adjustTarget;if(!validAdjustment(t)){$('adjust-status').textContent='Reference or actual lane settings changed. Open preview again.';return;}
-  const preview={...t.current};for(const k of adjustmentFields){const input=$('adjust-'+k);if(!input.value.trim()||!Number.isFinite(Number(input.value))){$('adjust-status').textContent='Enter valid bounded numeric settings.';return;}preview[k]=Number(input.value);}
-  const run=++adjustEpoch;$('adjust-status').textContent='Measuring dry descriptors…';
-  try{const r=await core.adjust(t.row.id,t.output.reference,{authorized:true,sourceKind:t.output.sourceKind,current:t.current,preview});
+  const preview={...t.current};for(const k of adjustmentFields){const input=$('adjust-'+k);if(!input.value.trim()||!Number.isFinite(Number(input.value))||input.validity?.valid===false||(k==='velocity'&&(Number(input.value)<0||Number(input.value)>1))){$('adjust-status').textContent='Check '+k+' ('+input.min+' to '+input.max+').';return;}preview[k]=Number(input.value);}
+  const run=++adjustEpoch;$('adjust-status').textContent='Comparing local signal levels and spectrum…';
+  // Match the native lane gain, without changing the saved velocity control.
+  // Standard snare timing only. A section D fill has a different coefficient.
+  const scale=t.current.kind==='drum'?[1,.35/.9,.2,.19/.9,.22/.9][Number(t.lane.split(':')[1])]:1;
+  const effective=x=>({...x,velocity:x.velocity*scale});
+  try{const r=await core.adjust(t.row.id,t.output.reference,{authorized:true,sourceKind:t.output.sourceKind,current:effective(t.current),preview:effective(preview)});
    if(run!==adjustEpoch)return;
    if(!validAdjustment(t)){if(t===adjustTarget)$('adjust-status').textContent='Reference, transport or baseline changed; result discarded.';return;}
    if(!r){$('adjust-status').textContent='Preview cancelled.';return;}
    if(adjustmentFields.some(k=>Number($('adjust-'+k).value)!==preview[k])){$('adjust-status').textContent='Preview values changed; compare again.';return;}
    const score=id=>{const x=r.ranking.results.find(z=>z.id===id);return x?.status==='measured'?x.distance.toFixed(2)+'/100':'unknown';};
-   const params=x=>'tune '+x.tune+' st, decay ×'+x.decay+', level '+x.level+'%, low '+x.low+' dB, high '+x.high+' dB, velocity '+x.velocity+', '+(x.audible?'audible':'inaudible');
-   $('adjust-status').textContent='Raw '+score('raw')+' · Candidate with captured lane parameters '+score('before')+' · Preview '+score('after')+' (lower is closer measured distance). Captured: '+params(r.current)+'. Preview: '+params(r.preview)+'. '+r.warning+' Manual option: set your lane tune/decay, level and low/high EQ yourself; no values have been applied.';
+   const params=x=>'tune '+x.tune+' st, decay ×'+x.decay+', level '+x.level+'%, low '+x.low+' dB, high '+x.high+' dB, effective gain '+x.velocity.toFixed(3)+', '+(x.audible?'audible':'inaudible');
+   const result=id=>r.ranking.results.find(x=>x.id===id);
+   const raw=result('raw'),from=result('before'),to=result('after');
+   const delta=from?.status==='measured'&&to?.status==='measured'?to.distance-from.distance:null;
+   const verdict=!t.current.audible?'Unknown · lane muted or inaudible':delta==null?'Unknown · insufficient signal':Math.abs(delta)<.005?'No measurable change':
+    Math.abs(delta).toFixed(2)+(delta<0?' closer to reference':' farther from reference')+' vs candidate under captured settings';
+   const vsRaw=to?.status==='measured'&&raw?.status==='measured'&&Number.isFinite(raw.distance)
+    ? Math.abs(to.distance-raw.distance)<.005?' · unchanged vs raw':to.distance>raw.distance?' · farther than raw':' · closer than raw'
+    :'';
+   const details=['raw','before','after'].map((id,i)=>{
+    const x=result(id),label=['Raw candidate','Candidate with captured settings','Candidate with preview settings'][i];
+    if(x?.status!=='measured'||!Number.isFinite(x.durationRatio))return label+' · unknown';
+    return label+' · duration ×'+x.durationRatio.toFixed(3)+' · RMS '+x.rmsDeltaDb.toFixed(2)+' dB · band difference '+x.bandDifference.toFixed(3)+' · envelope difference '+x.temporalDifference.toFixed(3)+(x.descriptor?.peak>1?' · peak above full scale':'');
+   }).join('\n');
+   $('adjust-status').textContent=verdict+vsRaw+'\nRaw '+score('raw')+' · Candidate with captured lane parameters '+score('before')+' · Preview '+score('after')+' (lower is closer).\n'+details+'\n'+r.warning+' Preview only, no values have been applied.\nCaptured: '+params(r.current)+'. Preview: '+params(r.preview);
   }catch(error){if(run===adjustEpoch&&validAdjustment(t))$('adjust-status').textContent=String(error?.message||'Preview failed.');}
  });
 }

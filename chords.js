@@ -162,7 +162,7 @@
 
         o.connect(f);
         f.connect(g);
-        g.connect(masterGain);
+        g.connect(window.GrooveMixer?.input('poly') || masterGain);
         o.start(t);
         o.stop(t + decay * 1.4 + 0.03);
       });

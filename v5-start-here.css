@@ -1,0 +1,21 @@
+/* V5 onboarding visual only; no native controls or masthead layout replaced. */
+#v5-start-open {font-size:16px!important;min-height:44px;background:linear-gradient(#e9d8b7,#b99a66);color:#251e15;border-color:#f8eaca;}
+#v5-start-here {width:min(900px,calc(100vw - 24px));max-width:calc(100vw - 24px);max-height:calc(100dvh - 24px);box-sizing:border-box;overflow:auto;background:linear-gradient(145deg,#363631,#25251f);color:#f7ecd5;border:1px solid #c0a57b;border-radius:8px;box-shadow:0 12px 40px #000b;padding:clamp(12px,2vw,22px);font:16px/1.5 system-ui,sans-serif;overflow-wrap:anywhere;}
+#v5-start-here::backdrop {background:#080806cf;}
+#v5-start-here header {display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;}
+#v5-start-here h2 {font-size:clamp(24px,4vw,32px);line-height:1.15;color:#f7ecd5;margin:0;}
+#v5-start-here h3 {font-size:19px;color:#ffdaa4;line-height:1.25;margin:0 0 6px;}
+#v5-start-here p {font-size:16px;line-height:1.5;margin:6px 0 12px;}
+#v5-start-here button,#v5-start-here summary {min-height:44px;font:700 15px/1.35 system-ui,sans-serif;white-space:normal;overflow-wrap:anywhere;max-width:100%;}
+#v5-start-here button {padding:8px 10px;background:#423a2b;color:#fff0d3;border:1px solid #a68b66;border-radius:4px;box-shadow:0 2px 0 #16140e;}
+#v5-start-here button[aria-pressed=true] {background:#d9e7b5;color:#182614;border-color:#f0ffd7;}
+#v5-start-here .v5-start-status {font-weight:750;color:#ffdaa4;}
+#v5-start-here .v5-start-steps {list-style:none;padding:0;display:grid;gap:10px;}
+#v5-start-here .v5-start-steps>li,#v5-start-here .v5-start-map-grid>article {padding:12px;min-width:0;background:#292b26;border:1px solid #686d60;border-radius:5px;}
+#v5-start-here .v5-start-links {display:flex;flex-wrap:wrap;gap:8px;margin:6px 0 12px;}
+#v5-start-here .v5-start-map {border:1px solid #a68b66;padding:10px;margin:14px 0;border-radius:5px;}
+#v5-start-here summary {cursor:pointer;color:#ffdaa4;padding:8px 0;}
+#v5-start-here .v5-start-map-grid {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));gap:8px;}
+#v5-start-here button:focus-visible,#v5-start-here summary:focus-visible,#v5-start-open:focus-visible,.v5-located {outline:3px solid #ffdc93!important;outline-offset:3px;}
+@media(max-width:520px){#v5-start-here .v5-start-links button {flex:1 1 100%;}#v5-start-here .v5-start-map-grid {grid-template-columns:minmax(0,1fr);}}
+@media(forced-colors:active){.v5-located{outline:3px solid Highlight!important;}}

@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Groove & Acid V4.5 · Voice Lab</title>
+  <title>Groove & Acid V5 · Local Studio</title>
   <style>
     :root {
       --bg: #0f1116;
@@ -115,9 +115,11 @@
   <link rel="stylesheet" href="sample-library.css" />
   <link rel="stylesheet" href="portable-project.css" />
   <link rel="stylesheet" href="v44-wide-console.css" />
+  <link rel="stylesheet" href="v5-console.css" />
   <link rel="manifest" href="app.webmanifest" />
   <link rel="apple-touch-icon" href="app-icon-192.png" />
   <meta name="theme-color" content="#1b1e20" />
+<link rel="stylesheet" href="v5-start-here.css" />
 </head>
 <body>
 <div class="app">
@@ -126,14 +128,14 @@
       <div class="machine-brand-main">
         <div class="machine-mark" aria-hidden="true">G<span>&amp;</span>A</div>
         <div>
-          <div class="machine-kicker">VERSION 4.5 · Voice Lab</div>
-          <h1>Groove <span>&amp;</span> Acid <small>V4.5</small></h1>
+          <div class="machine-kicker">VERSION 5 · Local Studio</div>
+          <h1>Groove <span>&amp;</span> Acid <small>V5</small></h1>
           <p>Music production workstation</p>
         </div>
       </div>
-      <div class="machine-plate" aria-label="Workstation Version 4.5">
+      <div class="machine-plate" aria-label="Workstation Version 5">
         <span class="machine-plate-line">RHYTHM · ACID · POLYMETER</span>
-        <span class="machine-plate-number">GA-V4.5</span>
+        <span class="machine-plate-number">GA-V5</span>
         <span class="machine-plate-line">DIGITAL INSTRUMENT</span>
       </div>
     </header>
@@ -241,9 +243,16 @@
 <details id="ga-project-panel"><summary>Portable Project JSON</summary><div class="ga-project-body">
 <p>Save or replace supported current voice settings, patterns, A–H scenes and chain flags, arranger blocks/Song Mode/loop, 8-bar ABAC and setlist metadata with supported snapshots. This is not a full audio project: original recordings, local sample files/names/paths, imported source markers, sampler pad settings, unsupported FX/automation and other module state are not included.</p>
 <p>Stop playback, exit import and wait for pending audio operations before saving/loading. Loading replaces supported project state and clears private local samples; missing local one-shot models and sampler pads stay silent. Relink authorized audio manually. Nothing autoplays.</p>
+<section class="v5-box"><b>Browser checkpoint</b> <select aria-label="Local checkpoint slot" id="v5-slot"><option>1</option><option>2</option><option>3</option></select>
+<button type="button" id="v5-store">Save checkpoint</button> <button type="button" id="v5-preview">Review checkpoint</button>
+<p id="v5-slot-info" role="status"></p><small>Private metadata in this browser profile. A linked original includes its fingerprint and marker edits. Review and confirm below to restore. Download JSON for a durable copy.</small></section>
 <button type="button" id="ga-project-save">Save portable project JSON</button>
 <label>Open portable JSON (up to 2 MiB)<input type="file" id="ga-project-file" accept=".json,application/json"></label><button type="button" id="ga-project-validate">Validate / preview project</button>
 <div id="ga-project-summary"></div><label><input type="checkbox" id="ga-project-replace-ok"> Replace supported current project, scenes, arranger and setlist; clear local source buffers. I understand unsupported state is not restored.</label><button type="button" id="ga-project-load" disabled>Replace with validated project</button>
+<section class="v5-box"><b>Local audio links</b> <button type="button" id="v5-refresh">Check lanes</button><div id="v5-links" role="status"></div><small>Audio stays on this device. Choose the original file for each silent lane. Verify it manually. Use Verify original for one-file projects. Other recordings require manual import.</small></section><section id="ga-project-relink-panel" hidden><h3>Relink original source</h3><p>Choose the exact original local file. Its byte fingerprint and fresh source observations must match the saved slot. Audio is not stored in JSON. No automatic playback.</p>
+<label>Original WAV/MP3 <input type="file" id="ga-project-relink-file" accept=".wav,.mp3"></label>
+<label><input type="checkbox" id="ga-project-relink-ok"> I own this original recording or have permission to use it; I authorize local inspection and source playback.</label>
+<button type="button" id="ga-project-relink">Verify original &amp; restore edits</button><button type="button" id="ga-project-relink-cancel">Cancel verification</button><button type="button" id="ga-project-relink-discard">Discard saved source slot</button><p id="ga-project-relink-status" role="status" aria-live="polite"></p></section>
 <p id="ga-project-status" role="status" aria-live="polite">Ready. Save a portable copy before replacing anything.</p>
 </div></details>
 <details id="ga-library-panel" aria-labelledby="ga-library-title"><summary id="ga-library-title">Load Sample Library · local folder</summary>
@@ -264,9 +273,9 @@
 <p id="ga-library-reference-origin"></p><label>Reference clip <input id="ga-library-reference" type="file" accept=".wav,.mp3,audio/wav,audio/mpeg"></label><label><input id="ga-library-reference-ok" type="checkbox"> I own this reference clip or have permission to inspect it locally.</label>
 <label>Reference type (your description) <select id="ga-library-reference-kind"><option value="isolated-drum">Isolated drum clip</option><option value="isolated-bass">Isolated bass / 303 clip</option><option value="mixed">Mixed source clip</option></select></label>
 <p id="ga-library-match-shortlist"></p><div class="ga-library-actions"><button type="button" id="ga-library-match" disabled>Match local shortlist (up to 8)</button><button type="button" id="ga-library-match-cancel" disabled>Cancel comparison</button></div><p id="ga-library-match-status" role="status" aria-live="polite">Choose an authorized short reference clip and compare a shortlist.</p><div id="ga-library-match-results"></div>
-<section id="ga-library-adjust-panel" hidden aria-label="Dry lane adjustment estimate"><h4>Preview lane adjustments · measurement only</h4>
-<p id="ga-library-adjust-target"></p><p>Estimate the existing sample with the selected lane's settings. Drum estimate uses full hit velocity; poly uses fixed half velocity. No playback, lane change or automatic setting changes.</p>
-<div class="ga-library-actions"><label>Tune (semitones) <input id="ga-library-adjust-tune" type="number" min="-12" max="12" step="1"></label><label>Decay multiplier <input id="ga-library-adjust-decay" type="number" min="0.5" max="2" step="0.05"></label><label>Level (%) <input id="ga-library-adjust-level" type="number" min="0" max="130" step="1"></label><label>Low EQ (dB) <input id="ga-library-adjust-low" type="number" min="-9" max="9" step="1"></label><label>High EQ (dB) <input id="ga-library-adjust-high" type="number" min="-9" max="9" step="1"></label></div>
+<section id="ga-library-adjust-panel" hidden aria-label="Offline lane comparison"><h4>Preview lane adjustments · measurement only</h4>
+<p id="ga-library-adjust-target"></p><p>Compare an existing sample through the lane controls offline. Lower is closer. A silent or unmeasurable signal stays unknown. Drums use the selected step’s velocity for a hypothetical hit. No step is added. Poly uses 0.50. The 303 filter affects its own synth only. No playback, lane change or automatic setting changes.</p>
+<div class="ga-library-actions"><label>Hit velocity (0–1) <input id="ga-library-adjust-velocity" type="number" min="0" max="1" step="0.01"></label><label>Tune (semitones) <input id="ga-library-adjust-tune" type="number" min="-12" max="12" step="1"></label><label>Decay multiplier <input id="ga-library-adjust-decay" type="number" min="0.5" max="2" step="0.05"></label><label>Level (%) <input id="ga-library-adjust-level" type="number" min="0" max="130" step="1"></label><label>Low EQ (dB) <input id="ga-library-adjust-low" type="number" min="-9" max="9" step="1"></label><label>High EQ (dB) <input id="ga-library-adjust-high" type="number" min="-9" max="9" step="1"></label></div>
 <button type="button" id="ga-library-adjust-run">Compare raw, current and preview</button><button type="button" id="ga-library-adjust-close">Close preview</button><p id="ga-library-adjust-status" role="status" aria-live="polite"></p></section></section>
 
 </div></details>
@@ -329,10 +338,11 @@
 
 <div class="ga-db-actions"><button id="ga-db-prev" type="button">Previous block</button><span id="ga-db-page"></span><button id="ga-db-next" type="button">Next block</button><label>Block number <input id="ga-db-block-jump" type="number" min="1" step="1" value="1"></label><button id="ga-db-go-block" type="button">Go</button></div>
 <div class="ga-db-actions" id="ga-db-bars" aria-label="Choose bar in selected block"></div>
-<section id="ga-one-clip-controls" hidden><h3>Source clip sequencer</h3><p id="ga-one-play-status" role="status" aria-live="polite"></p><p>Grid BPM is the Studio setting, not detected. Main Play plays the selected four-bar block; choose how original source is handled. Mixed clips may contain vocals or other instruments.</p><label>Playback <select id="ga-one-play-mode"><option value="fidelity" selected>Source fidelity · preserve original audio</option><option value="markers">Marker-only · audition observed slices</option></select></label><p id="ga-one-mode-detail" role="status">Original block remains intact until edited. Muted/excluded source windows remove only their existing slice. Moved clips are at most one step; competing moves retain unplaced source at its original time. Destination overlap may raise level.</p><div id="ga-one-grid" aria-label="Compact editable source steps"></div><p>● observed candidate · ◇ edited candidate · ? unclassified (not source silence). Fidelity keeps original audio in unclassified steps. Select an existing candidate to edit.</p><button id="ga-one-compare" type="button">Compare edited block with original</button><p id="ga-one-comparison" role="status">Ready after source edit. No second upload needed.</p><button id="ga-one-clear-clips" type="button">Clear source and return to Studio</button></section><p id="ga-db-legend">● observed candidate · ◇ edited location · ? unknown. Cell: count · highest heuristic score /100.</p>
+<section id="ga-one-clip-controls" hidden><h3>Source clip sequencer</h3><p id="ga-one-play-status" role="status" aria-live="polite"></p><p>Grid BPM is the Studio setting, not detected. Main Play plays the selected four-bar block; choose how original source is handled. Mixed clips may contain vocals or other instruments.</p><label>Playback <select id="ga-one-play-mode"><option value="fidelity" selected>Source fidelity · preserve original audio</option><option value="markers">Marker-only · audition observed slices</option></select></label><p id="ga-one-mode-detail" role="status">Original block remains intact until edited. Muted/excluded source windows remove only their existing slice. Moved clips are at most one step; competing moves retain unplaced source at its original time. Destination overlap may raise level.</p><div class="v5-review"><button type="button" id="v5-prev">← Previous observation</button><button type="button" id="v5-next">Next observation →</button><span id="v5-review-status" role="status"></span></div><div id="ga-one-grid" aria-label="Compact editable source steps"></div><p>● observed candidate · ◇ edited candidate · ? unclassified (not source silence). Fidelity keeps original audio in unclassified steps. Select an existing candidate to edit.</p><button id="ga-one-compare" type="button">Compare edited block with original</button><p id="ga-one-comparison" role="status">Ready after source edit. No second upload needed.</p><button id="ga-one-clear-clips" type="button">Clear source and return to Studio</button></section><p id="ga-db-legend">● observed candidate · ◇ edited location · ? unknown. Cell: count · highest heuristic score /100.</p>
 <div class="ga-db-scroll"><div id="ga-db-grid" role="group" aria-label="16-step source candidate grid"></div></div><p id="ga-db-cell" role="status">Select a cell to inspect source candidates.</p><div id="ga-db-events" class="ga-db-actions" aria-label="Candidates in selected cell"></div><div id="ga-db-unplaced"></div>
 <section id="ga-db-detail" hidden aria-label="Selected candidate"><h3>Selected source observation</h3><p id="ga-db-original"></p><p id="ga-db-current"></p><label>Destination step (absolute, starting at 1) <input id="ga-db-dest" type="number" min="1" step="1"></label><div class="ga-db-actions"><button id="ga-db-move" type="button">Move to step</button><button id="ga-db-mute" type="button">Mute</button><button id="ga-db-unmute" type="button">Unmute</button><button id="ga-db-exclude" type="button">Exclude / delete from draft</button><button id="ga-db-restore" type="button">Restore source mapping</button><button id="ga-db-match-source" type="button" disabled>Match selected original source clip</button></div></section>
 <p>Edits affect only this review draft: original source label and timestamp are preserved. No new hits are added and no audio or MIDI is created.</p><button id="ga-db-export" type="button">Download editable draft JSON</button></section></div></details>
+  <script src="v5-start-here.js"></script>
   <script src="v4-sound-library-ui.js"></script>
   <script src="v4-workspace.js"></script>
   <script src="v2-command-center.js"></script>
@@ -398,10 +408,12 @@
   <script src="one-file-ui.js"></script>
   <script src="source-sample-match.js"></script>
   <script src="sample-library.js"></script>
+  <script src="v5-vorbis.js"></script>
   <script src="sample-library-ui.js"></script>
   <script src="portable-project.js"></script>
   <script src="portable-project-ui.js"></script>
   <script src="offline.js"></script>
+<script src="v5-console.js"></script>
 </body>
 </html>
 

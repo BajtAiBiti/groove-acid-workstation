@@ -37,7 +37,7 @@ const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 let errors=[];
 try {
  // Use a pipe-free ephemeral devtools port; Chromium writes DevToolsActivePort.
- proc=spawn(chrome,['--headless=new','--no-sandbox','--disable-dev-shm-usage',
+ proc=spawn(chrome,['--headless=new','--disable-dev-shm-usage',
  '--disable-background-networking','--disable-component-update','--disable-sync','--no-first-run',
  '--no-default-browser-check','--disable-extensions','--mute-audio','--remote-debugging-port=0',
  '--remote-debugging-address=127.0.0.1','--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE localhost, EXCLUDE 127.0.0.1',
@@ -376,8 +376,8 @@ try {
     if(w===2048){
      await evalJs("window.scrollTo({top:0,left:0,behavior:'instant'})");await sleep(100);
      const compact=await evalJs("(()=>{const h=document.getElementById('workstation-console'),d=document.getElementById('tab-drums'),b=document.getElementById('v4-controls-toggle'),v=document.querySelector('.machine-brand h1 small'),rect=x=>x.getBoundingClientRect();return {height:innerHeight,headerHeight:rect(h).height,drumsTop:rect(d).top,controls:rect(b).width>0,version:v.textContent,versionVisible:rect(v).width>0,drawerClosed:b.getAttribute('aria-expanded')==='false',scrollY,navTutorialParent:document.querySelector('[data-ga-tutorial-target=workstation-console]')?.parentElement?.className,ccTutorialParent:document.querySelector('[data-ga-tutorial-target=v2-command-center]')?.parentElement?.className};})()");
-     console.log('V4.5 compact geometry at 2048x1152',JSON.stringify(compact));
-     assert.equal(compact.scrollY,0);assert.equal(compact.version,'V4.5');assert(compact.versionVisible&&compact.controls&&compact.drawerClosed);
+     console.log('V5 compact geometry at 2048x1152',JSON.stringify(compact));
+     assert.equal(compact.scrollY,0);assert.equal(compact.version,'V5');assert(compact.versionVisible&&compact.controls&&compact.drawerClosed);
      assert(compact.headerHeight<compact.height*.5 && compact.drumsTop<compact.height*.62,'compact console should leave >=38% viewport for drum controls: '+JSON.stringify(compact));
      assert.equal(compact.navTutorialParent,'v2-workspace-directory');assert.equal(compact.ccTutorialParent,'v2-cc-header');
     }

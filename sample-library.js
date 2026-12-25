@@ -16,7 +16,7 @@ function categoryFor(label){
 const ext=f=>String(f?.name||'').toLowerCase().match(/\.([a-z0-9]+)$/)?.[1]||'other';
 const safeLabel=(s,n)=>String(s||'').slice(0,n);
 const validLane=(kind,index)=>Number.isInteger(index)&&(kind==='drum'&&index>=0&&index<5||kind==='poly'&&index>=0&&index<3);
-function createSession({canLoad=()=>false,canMatch=canLoad,load,clear,identity=()=>undefined,describe,adjustDescribe,rank,validateDescriptor,preflightWav,onChange=()=>{}}={}){
+function createSession({canLoad=()=>false,canMatch=canLoad,load,clear,identity=()=>undefined,describe,adjustDescribe,rank,validateDescriptor,preflightWav,prepareFile=null,onChange=()=>{}}={}){
  let generation=0,authorized=false,rows=[],entries=new Map(),types={},counts={},pending=null;
  const assigned=new Map(),compatibility=new Map();
  const eligibleNow=row=>row?.eligible===true&&compatibility.get(row.id)?.status!=='incompatible';
@@ -81,7 +81,9 @@ function createSession({canLoad=()=>false,canMatch=canLoad,load,clear,identity=(
   try{
    if(row.type==='wav'&&typeof preflightWav==='function'){const c=await header(file,row,controller.signal,run);if(run!==generation||controller.signal.aborted||!authorized)return false;if(c?.status==='incompatible')throw Error(c.reason);if(!c)throw Error('WAV header check did not complete.');}
    if(!canLoad())throw Error('Transport changed during WAV header check.');pending.phase='loading';
-   const ok=await load(kind,index,file,{authorized:true});
+   const ready=prepareFile?await prepareFile(file,controller.signal):file;
+   if(run!==generation||!authorized||controller.signal.aborted||!canLoad())return false;
+   const ok=await load(kind,index,ready,{authorized:true});
    if(run!==generation||!authorized){if(ok===true)try{clear(kind,index);}catch{}return false;}
    if(ok===true){assigned.set(lane,{kind,index,identity:identity(kind,index)});return true;}
    return false;
@@ -105,6 +107,7 @@ function createSession({canLoad=()=>false,canMatch=canLoad,load,clear,identity=(
   const read=async (f,row=null)=>{
    if(!live())return null;
    if(ext(f)==='wav'&&typeof preflightWav==='function'){const c=await header(f,row,controller.signal,run);if(!live()||!c)return null;if(c.status==='incompatible')throw Error(c.reason);}
+   if(prepareFile)f=await prepareFile(f,controller.signal);if(!live())return null;
    const bytes=await f.arrayBuffer();if(!live())return null;
    if(!(bytes instanceof ArrayBuffer)||bytes.byteLength!==f.size)throw Error('Selected file size changed.');
    const descriptor=await describe(bytes,{format:ext(f),authorized:true,signal:controller.signal});
@@ -139,8 +142,9 @@ function createSession({canLoad=()=>false,canMatch=canLoad,load,clear,identity=(
   try{
    if(!live())return null;
    if(row.type==='wav'&&typeof preflightWav==='function'){const c=await header(file,row,controller.signal,run);if(!live()||!c)return null;if(c.status==='incompatible')throw Error(c.reason);}
-   const bytes=await file.arrayBuffer();if(!live())return null;
-   if(!(bytes instanceof ArrayBuffer)||bytes.byteLength!==file.size)throw Error('Selected file size changed.');
+   const ready=prepareFile?await prepareFile(file,controller.signal):file;if(!live())return null;
+   const bytes=await ready.arrayBuffer();if(!live())return null;
+   if(!(bytes instanceof ArrayBuffer)||bytes.byteLength!==ready.size)throw Error('Selected file size changed.');
    const r=await adjustDescribe(bytes,{format:row.type,authorized:true,signal:controller.signal,current,preview});
    if(!live())return null;
    const ranking=rank(referenceDescriptor,[{id:'raw',descriptor:r.raw},{id:'before',descriptor:r.before},{id:'after',descriptor:r.after}],{authorized:true,sourceKind});

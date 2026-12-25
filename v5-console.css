@@ -1,0 +1,27 @@
+/* Desktop only: put mobile mode and the guide in the brand row. */
+@media(min-width:1250px){
+ .v4-shell-active #workstation-console{grid-template-columns:minmax(0,1fr) auto!important;gap:4px 10px!important}
+ .v4-shell-active #workstation-console>*{grid-column:1/-1;min-width:0}
+ .v4-shell-active #workstation-console .machine-brand{grid-area:1/1/2/2;margin:0}
+ .v4-shell-active #workstation-console .v2-mode-bar{grid-area:1/2/2/3;align-self:center;margin:0}
+ .v4-shell-active #v4-bank-status{display:none!important}
+ .v4-shell-active #workstation-console #v4-bank-nav{flex-wrap:wrap}
+ .v4-shell-active #v3-tutorial-context{margin-left:auto}
+ .v4-shell-active .app{row-gap:9px}
+}
+#v5-guide-open,.v5-review button,.v5-box button,#v5-guide button{
+ min-height:44px;padding:8px 14px;border:1px solid #a68e67;border-radius:6px;
+ color:#f6e8cd;background:linear-gradient(#494942,#282a29);box-shadow:inset 0 1px #ffffff38,0 2px 3px #0006;
+ font:600 15px system-ui;cursor:pointer
+}
+#v5-guide-open:hover,.v5-review button:hover,.v5-box button:hover,#v5-guide button:hover{border-color:#ffb564;color:#ffd69e}
+#v5-guide{width:min(580px,86vw);max-height:76vh;overflow:auto;padding:24px;
+ color:#ede7d7;background:#232625;border:1px solid #b79968;border-radius:12px;font:16px/1.53 system-ui}
+#v5-guide h2,#v5-guide b,.v5-box b{color:#ffc580}
+#v5-guide::backdrop{background:#0d0f0fba}
+.v5-box,.v5-review,#v5-destination:not(:empty){border-left:3px solid #e8a65d;background:#202624;color:#e5eee7;padding:12px;margin:10px 0}
+.v5-review{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+#v5-links>div{padding:6px 0}
+#v5-destination:empty{display:none}
+#ga-one-grid .v5-selected{outline:3px solid #ffbd62;outline-offset:1px}
+#ga-library-adjust-status{white-space:pre-line;font-variant-numeric:tabular-nums;line-height:1.55}
