@@ -227,7 +227,7 @@
     }
   }
 
-  window.GrooveDrumLibrary=Object.freeze({modelsForVoice,getVoice,setModel,loadOneShot,clearOneShot,snapshot,restore,stopAll:()=>{for(let i=0;i<5;i++)stopSample(i);},hasActive:()=>active.some(s=>s.size>0)});
+  window.GrooveDrumLibrary=Object.freeze({modelsForVoice,getVoice,setModel,loadOneShot,clearOneShot,snapshot,restore,localSourceIdentity:i=>valid(i)&&samples[i]?sampleTokens[i]:null,stopAll:()=>{for(let i=0;i<5;i++)stopSample(i);},hasActive:()=>active.some(s=>s.size>0)});
   window.setDrumVoiceModel=setModel;
   window.applyDrumKit = kitName => {
     if(!baseIds.includes(kitName))return false;
@@ -239,9 +239,9 @@
     heads.forEach((head,i)=>{
       if(!valid(i))return;const sel=head.querySelector('.drum-model-sel');if(!sel)return;
       const sampleOption=sel.querySelector?.('option[value="local-sample"]');
-      if(voiceModels[i]===sampleModel&&!sampleOption){
+      if((voiceModels[i]===sampleModel||samples[i])&&!sampleOption){
         const option=document.createElement('option');option.value=sampleModel;option.textContent='Local one-shot';sel.appendChild(option);
-      }else if(voiceModels[i]!==sampleModel&&sampleOption)sampleOption.remove();
+      }else if(voiceModels[i]!==sampleModel&&!samples[i]&&sampleOption)sampleOption.remove();
       sel.value=voiceModels[i];
     });
     const kit=window.document?.getElementById?.('globalKitSel');if(kit)kit.value=baseIds.includes(voiceModels[0])&&voiceModels.every(x=>x===voiceModels[0])?voiceModels[0]:'custom';

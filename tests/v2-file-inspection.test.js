@@ -215,3 +215,9 @@ test('bounded authorized sampler one-shot path permits existing local clips with
  await assert.rejects(api.decodeAuthorizedOneShot(silentWav(64000,16000),{format:'wav',authorized:true}),/3 seconds/);assert.equal(calls,1);}
  finally{if(old)globalThis.OfflineAudioContext=old;else delete globalThis.OfflineAudioContext;}
 });
+
+test('one-file MP3 uses exactly one mocked native decode and same original buffer for issued inspection',async()=>{
+ let calls=0;const buffer={length:9216,sampleRate:44100,numberOfChannels:2,getChannelData(){return new Float32Array(9216)}};
+ globalThis.OfflineAudioContext=class{async decodeAudioData(){calls++;return buffer;}};
+ try{await assert.rejects(api.inspectAndDecode(mp3Headers(),{format:'mp3'}),/Confirm/);assert.equal(calls,0);const out=await api.inspectAndDecode(mp3Headers(),{format:'mp3',authorized:true});assert.equal(calls,1);assert.equal(out.buffer,buffer);assert.equal(api.isIssuedReport(out.report),true);assert.equal(out.report.frames[0].status,'silence');assert.equal(out.report.frames.at(-1).status,'partial');}finally{delete globalThis.OfflineAudioContext;}
+});

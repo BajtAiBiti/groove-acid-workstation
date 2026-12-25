@@ -57,3 +57,16 @@ test('pending local decode cancellation, strict actual duration and model-only r
  assert.equal(l.restore(snap),true);assert.equal(l.getVoice(2).sampleLoaded,false);
  h.scope.playNoise(3,.045,7000,.2,false);assert.equal(h.sources.length,0);
 });
+
+test('native selector and model API retain authorized sample for reselect; revoke removes inactive option without decode or audio',async()=>{
+ const h=harness(),l=h.lib;
+ let option=null;
+ const sel={value:'909',querySelector:()=>option,appendChild(o){option=o;}},head={querySelector:s=>s==='.drum-model-sel'?sel:null};
+ h.scope.document.querySelectorAll=()=>[head];
+ h.scope.document.createElement=()=>({remove(){option=null;}});
+ assert.equal(await l.loadOneShot(0,file(),auth),true);assert.equal(option.value,'local-sample');assert.equal(sel.value,'local-sample');
+ assert.equal(l.setModel(0,'606'),true);assert.equal(l.getVoice(0).sampleLoaded,true);assert.equal(option.value,'local-sample');assert.equal(sel.value,'606');
+ assert.equal(l.setModel(0,'local-sample'),true);assert.equal(sel.value,'local-sample');assert.equal(h.decodeCalls(),1);assert.equal(h.audioCalls.length,0);
+ assert.equal(l.setModel(0,'909'),true);l.clearOneShot(0);assert.equal(option,null);
+ assert.equal(l.setModel(0,'local-sample'),false);assert.equal(l.getVoice(0).modelId,'909');assert.equal(h.decodeCalls(),1);
+});

@@ -75,8 +75,15 @@ function localControls(){return {file:walk(dialog).find(e=>e.type==='file'),perm
  findBtn('727').emit('click');assert.equal(drumState[0].modelId,'727');assert.equal(drumSet,1);
  let l=localControls();l.file.files=[{size:1024}];l.file.emit('change');assert.equal(l.load.disabled,true);
  l.load.emit('click');assert.equal(localLoads,0);l.permit.checked=true;l.permit.emit('change');assert.equal(l.load.disabled,false);
- l.load.emit('click');await Promise.resolve();await Promise.resolve();assert.equal(localLoads,1);assert.equal(drumState[0].sampleLoaded,true);
- findBtn('Clear local one-shot').emit('click');assert.equal(clears,1);assert.equal(drumState[0].sampleLoaded,false);
+ l.load.emit('click');await new Promise(r=>setImmediate(r));assert.equal(localLoads,1);assert.equal(drumState[0].sampleLoaded,true);
+ assert.equal(findBtn('Use loaded one-shot').disabled,true);
+ findBtn('909').emit('click');assert.equal(drumState[0].modelId,'909');assert.equal(drumState[0].sampleLoaded,true);
+ let use=findBtn('Use loaded one-shot');assert.equal(use.disabled,false);
+ use.emit('click',{isTrusted:false});assert.equal(drumState[0].modelId,'909');
+ use.emit('click');assert.equal(drumState[0].modelId,'local-sample');assert.equal(localLoads,1);assert.equal(plays,0);
+ assert.equal(use.disabled,true);
+
+ findBtn('Clear local one-shot').emit('click');assert.equal(clears,1);assert.equal(drumState[0].sampleLoaded,false);assert.equal(findBtn('Use loaded one-shot').disabled,true);
  findBtn('Close').emit('click');assert.equal(dialog.open,false);
  trigger('poly',1).emit('click');findBtn('FM').emit('click');assert.equal(polySources[1].value,'fm');assert.deepEqual(polySources[1].dispatched,['change']);
  assert.equal(polySources[0].value,'pluck');l=localControls();l.file.files=[{size:3*1024*1024}];l.permit.checked=true;l.permit.emit('change');assert.equal(l.load.disabled,true);

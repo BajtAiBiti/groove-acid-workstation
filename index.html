@@ -110,7 +110,9 @@
   <link rel="stylesheet" href="reference-match-ui.css" />
   <link rel="stylesheet" href="drum-blocks-ui.css" />
   <link rel="stylesheet" href="v4-workspace.css" />
+  <link rel="stylesheet" href="one-file.css" />
   <link rel="stylesheet" href="v4-sound-library-ui.css" />
+  <link rel="stylesheet" href="sample-library.css" />
   <link rel="manifest" href="app.webmanifest" />
   <link rel="apple-touch-icon" href="app-icon-192.png" />
   <meta name="theme-color" content="#1b1e20" />
@@ -233,8 +235,25 @@
   </header>
 </section>
 <section id="learn-mode" data-ga-learn aria-label="Learn Mode"></section>
+<details id="ga-library-panel" aria-labelledby="ga-library-title"><summary id="ga-library-title">Load Sample Library · local folder</summary>
+<div class="ga-library-body">
+<p>Choose a folder of samples you own or have permission to use in Groove &amp; Acid. Folder selection indexes only filenames, sizes and relative folder labels in this browser session; audio is not read until you explicitly assign one file to a lane. Nothing is uploaded or copied into a project.</p>
+<label>Local sample folder <input id="ga-library-folder" type="file" webkitdirectory multiple></label>
+<label>Or choose multiple individual files (if your browser does not support folder selection) <input id="ga-library-files" type="file" multiple accept=".wav,.mp3,.fst"></label>
+<label><input id="ga-library-authorized" type="checkbox"> I own these files or have permission to use them; I will assign only confirmed short, non-vocal instrumental/percussion one-shots.</label>
+<div class="ga-library-actions"><button type="button" id="ga-library-index" disabled>Index selected files</button><button type="button" id="ga-library-clear" disabled>Clear library / revoke assigned sources</button><button type="button" id="ga-library-export" disabled>Export aggregate counts only</button></div>
+<p id="ga-library-summary" role="status">No authorized local library indexed.</p><p id="ga-library-status" role="status" aria-live="polite"></p>
+<p>WAV/MP3 only for one-shots: up to 2 MiB and three seconds. FL Studio .fst presets are FL-only and are counted but not imported. Categories are guesses from local path labels; no instrument identity or duration is inferred. Vocal-labelled files are not assignable.</p>
+<div class="ga-library-actions"><label>Search local names / folders <input id="ga-library-query" type="search" maxlength="200" disabled></label><label>Category <select id="ga-library-category" disabled><option value="all">All categories</option></select></label><label><input id="ga-library-eligible" type="checkbox" disabled> Show metadata-eligible only</label></div>
+<label>Assign selection to <select id="ga-library-lane" disabled><optgroup label="Drums"><option value="drum:0">Kick</option><option value="drum:1">Snare / clap</option><option value="drum:2">Closed hat</option><option value="drum:3">Open hat</option><option value="drum:4">Rim / Perc</option></optgroup><optgroup label="Polymeter"><option value="poly:0">Polymeter 1</option><option value="poly:1">Polymeter 2</option><option value="poly:2">Polymeter 3</option></optgroup></select></label>
+<p>Stop Studio and exit Import or one-file mode before loading. Loading a selected source changes only that lane's one-shot, not steps or patterns. Clear removes only matching loaded library sources; independently replaced sources remain. Folder selections are never saved.</p>
+<div class="ga-library-actions"><button type="button" id="ga-library-previous" disabled>Previous</button><span id="ga-library-page"></span><button type="button" id="ga-library-next" disabled>Next</button></div><div id="ga-library-results"></div>
+</div></details>
+
 
 <details id="ga-import-panel"><summary>Import Song · original audio transport</summary>
+<section id="ga-one-start" aria-label="One-file source sequencer"><h2>One-file source sequencer</h2><p>Choose your recording and confirm permission. Inspect and the editable source grid prepare automatically, without playback.</p><label>Source type <select id="ga-one-source-kind"><option value="mix">Mixed song (not isolated drums)</option><option value="drums">Existing isolated drum stem</option></select></label><label>Local WAV / MP3 <input id="ga-one-file" type="file" accept=".wav,.mp3,audio/wav,audio/mpeg"></label><label><input id="ga-one-auth" type="checkbox"> I own this selected recording or have permission to inspect, edit and play it.</label><progress id="ga-one-progress" max="1" value="0"></progress><p id="ga-one-status" role="status" aria-live="polite"></p><button id="ga-one-clear" type="button">Clear / cancel source</button><p>Up to 10 minutes; no upload. Existing windows only. No vocal removal, isolated drum guessing or generated hits.</p></section>
+<h3>Manual instrumental mix / stems (advanced)</h3>
 <p>Choose your own or authorized <strong>instrumental recording</strong>, or separately supplied existing drum, bass and harmony stems aligned to the same start. The original source audio loads into the existing main Play/Stop and mixer. This is not MIDI reconstruction or automatic vocal removal. Mixed songs with vocals need a real instrumental version or non-vocal stems.</p>
 <p>WAV PCM16 or standard MP3, mono/stereo 16–48 kHz, up to 10 minutes per file. WAV ≤128 MiB, MP3 ≤32 MiB; combined encoded limit 128 MiB, combined decoded limit 256 MiB. Browser decoder support and device memory vary. No upload or file persistence.</p>
 <div class="ga-import-files">
@@ -286,8 +305,10 @@
 <div class="ga-db-actions"><label>Estimated grid BPM <input id="ga-db-bpm" type="number" min="30" max="300" step="1" value="122"></label><label>First beat offset (seconds) <input id="ga-db-offset" type="number" min="0" step="0.001" value="0"></label></div>
 <p class="v4-info-copy">Choose BPM and beat offset manually; this is approximate grid placement. Rebuilding discards only this draft’s edits, not the source recording or workstation pattern.</p><p id="ga-db-status" role="status" aria-live="polite"></p>
 <section id="ga-db-editor" hidden aria-labelledby="ga-db-editor-title"><h3 id="ga-db-editor-title">Four-bar blocks</h3>
+
 <div class="ga-db-actions"><button id="ga-db-prev" type="button">Previous block</button><span id="ga-db-page"></span><button id="ga-db-next" type="button">Next block</button><label>Block number <input id="ga-db-block-jump" type="number" min="1" step="1" value="1"></label><button id="ga-db-go-block" type="button">Go</button></div>
-<div class="ga-db-actions" id="ga-db-bars" aria-label="Choose bar in selected block"></div><p id="ga-db-legend">● observed candidate · ◇ edited location · ? unknown. Cell: count · highest heuristic score /100.</p>
+<div class="ga-db-actions" id="ga-db-bars" aria-label="Choose bar in selected block"></div>
+<section id="ga-one-clip-controls" hidden><h3>Source clip sequencer</h3><p id="ga-one-play-status" role="status" aria-live="polite"></p><p>Grid BPM is the Studio setting, not detected. Main Play plays the selected four-bar block using the highest-score included original slice per step, trimmed to step length. Other candidates remain editable. Mixed clips may contain vocals or other instruments.</p><div id="ga-one-grid" aria-label="Compact editable source steps"></div><p>● included source · ◇ excluded/muted · ? unknown. Select a step to edit its existing candidates.</p><button id="ga-one-compare" type="button">Compare edited block with original</button><p id="ga-one-comparison" role="status">Ready after source edit. No second upload needed.</p><button id="ga-one-clear-clips" type="button">Clear source and return to Studio</button></section><p id="ga-db-legend">● observed candidate · ◇ edited location · ? unknown. Cell: count · highest heuristic score /100.</p>
 <div class="ga-db-scroll"><div id="ga-db-grid" role="group" aria-label="16-step source candidate grid"></div></div><p id="ga-db-cell" role="status">Select a cell to inspect source candidates.</p><div id="ga-db-events" class="ga-db-actions" aria-label="Candidates in selected cell"></div><div id="ga-db-unplaced"></div>
 <section id="ga-db-detail" hidden aria-label="Selected candidate"><h3>Selected source observation</h3><p id="ga-db-original"></p><p id="ga-db-current"></p><label>Destination step (absolute, starting at 1) <input id="ga-db-dest" type="number" min="1" step="1"></label><div class="ga-db-actions"><button id="ga-db-move" type="button">Move to step</button><button id="ga-db-mute" type="button">Mute</button><button id="ga-db-unmute" type="button">Unmute</button><button id="ga-db-exclude" type="button">Exclude / delete from draft</button><button id="ga-db-restore" type="button">Restore source mapping</button></div></section>
 <p>Edits affect only this review draft: original source label and timestamp are preserved. No new hits are added and no audio or MIDI is created.</p><button id="ga-db-export" type="button">Download editable draft JSON</button></section></div></details>
@@ -352,6 +373,10 @@
   <script src="song-inspection-ui.js"></script>
   <script src="song-import.js"></script>
   <script src="song-import-ui.js"></script>
+  <script src="one-file.js"></script>
+  <script src="one-file-ui.js"></script>
+  <script src="sample-library.js"></script>
+  <script src="sample-library-ui.js"></script>
   <script src="offline.js"></script>
 </body>
 </html>

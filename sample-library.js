@@ -1,0 +1,81 @@
+/* Local picker metadata only. Never scans a drive, reads audio bytes, or persists files. */
+(function(root,factory){const api=factory();if(typeof module==='object'&&module.exports)module.exports=api;else root.GrooveSampleInventory=api;})(typeof globalThis==='object'?globalThis:this,function(){
+'use strict';
+const LIMITS=Object.freeze({entries:20000,page:30,bytes:2*1024*1024});
+const CATEGORIES=Object.freeze(['kick','snare/clap','closed hat','open hat','cymbal','rim/percussion','bass/tonal','vocal','ambiguous','other/unknown']);
+const NAMES={kick:/\b(kick|kicks|bd|bass drum)\b/, 'snare/clap':/\b(snare|snares|clap|claps|sd)\b/, 'closed hat':/\b(closed hats?|closed hihats?|closedhats?|chh|ch)\b/,
+ 'open hat':/\b(open hats?|open hihats?|openhats?|ohh|oh)\b/,cymbal:/\b(cymbal|cymbals|ride|crash|china|splash)\b/,
+ 'rim/percussion':/\b(rim|rimshot|perc|percussion|tom|toms|conga|bongo|clave|cowbell|shaker|tambourine)\b/,
+ 'bass/tonal':/\b(bass|synth|keys|piano|chord|tonal|pluck)\b/,vocal:/\b(vocal|vocals|vox|voice|speech)\b/};
+function categoryFor(label){
+ const words=String(label||'').toLowerCase().replace(/([a-z])([0-9])/g,'$1 $2').replace(/[^a-z0-9]+/g,' ').replace(/\s+/g,' '),hits=[];
+ for(const [kind,re] of Object.entries(NAMES))if(re.test(words))hits.push(kind);
+ if(hits.includes('kick')&&hits.includes('bass/tonal')&&/\bbass drum\b/.test(words)&&!/\b(synth|keys|piano|chord|tonal|pluck)\b/.test(words))hits.splice(hits.indexOf('bass/tonal'),1);
+ return hits.length===1?hits[0]:hits.length>1?'ambiguous':'other/unknown';
+}
+const ext=f=>String(f?.name||'').toLowerCase().match(/\.([a-z0-9]+)$/)?.[1]||'other';
+const safeLabel=(s,n)=>String(s||'').slice(0,n);
+const validLane=(kind,index)=>Number.isInteger(index)&&(kind==='drum'&&index>=0&&index<5||kind==='poly'&&index>=0&&index<3);
+function createSession({canLoad=()=>false,load,clear,identity=()=>undefined,onChange=()=>{}}={}){
+ let generation=0,authorized=false,rows=[],entries=new Map(),types={},counts={},pending=null;
+ const assigned=new Map();
+ function totals(){return {total:Object.values(types).reduce((a,b)=>a+b,0),audio:rows.length,eligible:rows.filter(r=>r.eligible).length,unsupportedFst:types.fst||0,types:{...types},categories:{...counts}};}
+ function state(){return {authorized,pending:!!pending,...totals()};}
+ function emit(){onChange(state());}
+ function revoke(){
+  ++generation;authorized=false;rows=[];entries.clear();types={};counts={};
+  if(pending){try{clear?.(pending.kind,pending.index);}catch{}}
+  for(const a of assigned.values()){
+   // If a driver supports identity, clear only the same loaded source. Never save any identity to JSON.
+   try{const current=identity(a.kind,a.index);if(a.identity===undefined||current===a.identity)clear?.(a.kind,a.index);}catch{}
+  }
+  assigned.clear();emit();
+ }
+ function index(files,{authorized:permission=false}={}){
+  if(permission!==true)throw Error('Confirm that the selected local samples are authorized for use.');
+  if(pending)throw Error('Wait for a cancelled sample load to settle.');
+  if(!files||!Number.isInteger(files.length)||files.length<1||files.length>LIMITS.entries)throw Error('Select between 1 and 20,000 local files.');
+  revoke();authorized=true;
+  for(let i=0;i<files.length;i++){
+   const file=files[i],extension=ext(file),bucket=['wav','mp3','fst'].includes(extension)?extension:'other';
+   types[bucket]=(types[bucket]||0)+1;
+   if(bucket!=='wav'&&bucket!=='mp3')continue;
+   const name=safeLabel(file.name,300),path=safeLabel(file.webkitRelativePath||name,1200),category=categoryFor(path.replace(/\.[^.]+$/,''));
+   const vocalLabel=NAMES.vocal.test(path.toLowerCase().replace(/([a-z])([0-9])/g,'$1 $2').replace(/[^a-z0-9]+/g,' '));
+   const eligible=Number.isInteger(file.size)&&file.size>0&&file.size<=LIMITS.bytes&&typeof file.arrayBuffer==='function'&&!vocalLabel;
+   const row=Object.freeze({id:'local-'+generation+'-'+i,name,category,vocalLabel,type:bucket,size:Number.isFinite(file.size)?file.size:0,eligible,search:(path+' '+name).toLowerCase()});
+   rows.push(row);entries.set(row.id,file);counts[category]=(counts[category]||0)+1;
+  }
+  emit();return state();
+ }
+ function search({query='',category='all',page=0,eligibleOnly=false}={}){
+  if(!authorized)throw Error('No authorized sample library loaded.');
+  const q=safeLabel(query,200).toLowerCase().trim(),cat=CATEGORIES.includes(category)?category:'all';
+  const matches=rows.filter(r=>(cat==='all'||r.category===cat)&&(!eligibleOnly||r.eligible)&&(!q||r.search.includes(q)));
+  const pages=Math.max(1,Math.ceil(matches.length/LIMITS.page)),n=Number.isInteger(page)?Math.max(0,Math.min(pages-1,page)):0;
+  return {page:n,pages,total:matches.length,items:matches.slice(n*LIMITS.page,(n+1)*LIMITS.page).map(({search,...r})=>r)};
+ }
+ async function assign(id,kind,index,permission=false){
+  if(permission!==true||!authorized)throw Error('Confirm authorization for the local library.');
+  if(pending)throw Error('Wait for the previous one-shot load to settle.');
+  if(!validLane(kind,index)||typeof load!=='function'||typeof clear!=='function')throw Error('Choose an available drum or polymeter lane.');
+  if(!canLoad())throw Error('Stop Studio and exit Import before loading a sample.');
+  const file=entries.get(id),row=rows.find(x=>x.id===id);
+  if(!file||!row?.eligible)throw Error('Choose a supported local WAV/MP3 up to 2 MiB. Duration will be checked on load.');
+  const run=generation,lane=kind+':'+index;pending={kind,index};emit();
+  try{
+   const ok=await load(kind,index,file,{authorized:true});
+   if(run!==generation||!authorized){if(ok===true)try{clear(kind,index);}catch{}return false;}
+   if(ok===true){assigned.set(lane,{kind,index,identity:identity(kind,index)});return true;}
+   return false;
+  }finally{pending=null;emit();}
+ }
+ function exportCounts(){
+  if(!authorized)throw Error('No authorized sample library loaded.');
+  const t=totals();return Object.freeze({format:'groove-local-inventory-counts-v1',total:t.total,audio:t.audio,eligibleForOneShot:t.eligible,unsupportedFst:t.unsupportedFst,
+    types:Object.freeze(t.types),categories:Object.freeze(t.categories),warning:'Category guesses use filenames/folder labels only; audio duration/content not inspected. Obvious vocal labels are excluded from one-shot assignment. No paths, filenames, source audio or project data.'});
+ }
+ return Object.freeze({index,search,assign,revoke,state,exportCounts});
+}
+return Object.freeze({LIMITS,CATEGORIES,categoryFor,createSession});
+});

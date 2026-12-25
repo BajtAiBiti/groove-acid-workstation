@@ -102,8 +102,8 @@
       parent.appendChild(own('p','Local one-shot loading is not available in this build.'));return;
     }
     const note=own('p',kind==='drum'?
-      'Choose a drum-only, vocal-free one-shot you own or have permission to use. Standard WAV/MP3, up to 2 MiB and 3 seconds. Selecting or loading does not play it.':
-      'Choose an instrumental/percussion one-shot you own or have permission to use, with no vocals or mix. WAV/MP3, up to 2 MiB and 3 seconds. Loading does not play it.');
+      'Choose a drum-only, vocal-free one-shot you own or have permission to use. Standard WAV/MP3, up to 2 MiB and 3 seconds. Stop Studio and exit Import before loading. Selecting or loading does not play it.':
+      'Choose an instrumental/percussion one-shot you own or have permission to use, with no vocals or mix. WAV/MP3, up to 2 MiB and 3 seconds. Stop Studio and exit Import before loading. Loading does not play it.');
     const current=own('p','',{class:'v4-sound-local-status',role:'status'});
     const fileLabel=own('label','Local recording',{class:'v4-sound-file'});
     const file=own('input','',{type:'file',accept:'.wav,.mp3,audio/wav,audio/mpeg','data-v4-sound-proxy':'true'});
@@ -123,6 +123,11 @@
         if(isCurrent())write(status,error?.message||'Could not load this local recording.');
       }finally{pending=false;if(isCurrent())refresh();}
     });
+    const use=kind==='drum'?button('Use loaded one-shot',()=>{
+      if(!isCurrent()||!api.getVoice?.(index)?.sampleLoaded||api.getVoice(index).pending)return;
+      try{if(api.setModel(index,'local-sample')){refresh();write(status,'Previously authorized one-shot selected. No playback started.');}else write(status,'No authorized local one-shot available.');}
+      catch(error){write(status,error?.message||'Could not select the loaded local source.');}
+    }):null;
     const clear=button('Clear local one-shot',()=>{
       if(!isCurrent())return;
       try{api.clearOneShot(index);draw();write(status,'Local source cleared. A local-sample model stays silent until another file is loaded.');}
@@ -132,14 +137,16 @@
       const v=api.getVoice?.(index);
       const loaded=!!(v?.sampleLoaded??v?.loaded),busy=!!(v?.pending||pending);
       const duration=Number(v?.sampleDuration??v?.duration);
-      write(current,busy?'Loading local source…':loaded?'Local one-shot loaded'+(Number.isFinite(duration)&&duration>0?' · '+duration.toFixed(2)+' s':''):'No local one-shot loaded.');
+      write(current,busy?'Loading local source…':loaded?'Local one-shot loaded'+(Number.isFinite(duration)&&duration>0?' · '+duration.toFixed(2)+' s':'')+(kind==='drum'?(v?.modelId==='local-sample'?' · selected':' · retained, not selected'):''):(v?.modelId==='local-sample'?'Local source unavailable; lane stays silent.':'No local one-shot loaded.'));
+      if(use)use.disabled=busy||!loaded||v?.modelId==='local-sample';
       load.disabled=busy||!permit.checked||!file.files?.[0]||file.files[0].size>2*1024*1024;
       clear.disabled=!loaded&&!busy;
     }
     file.addEventListener('change',()=>{if(pending)api.clearOneShot(index);permit.checked=false;sync();if(file.files?.[0]?.size>2*1024*1024)write(status,'Choose a local one-shot no larger than 2 MiB.');});
     permit.addEventListener('change',()=>{if(!permit.checked&&pending)api.clearOneShot(index);sync();});
-    const row=own('div','',{class:'v4-sound-actions'});row.append(load,clear);
-    parent.append(note,current,fileLabel,permissionLabel,row);
+    const row=own('div','',{class:'v4-sound-actions'});row.append(load);if(use)row.appendChild(use);row.appendChild(clear);
+    if(root.GrooveSampleInventoryUI?.open){const browse=button('Browse local sample library',()=>{close();root.GrooveSampleInventoryUI.open(kind,index);});row.appendChild(browse);}
+    parent.append(note,current,fileLabel,permissionLabel,row,own('p','Permission applies to the selected file. Clear local one-shot removes a previously authorized source.'));
     const panelSync=sync;syncers.push(panelSync);sync();
   }
   function drum(index){

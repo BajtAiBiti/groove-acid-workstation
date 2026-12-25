@@ -86,5 +86,5 @@ function exportProject(state,{authorized=false}={}){
  if(authorized!==true||!issued.has(state))throw Error('Confirm authorization for the original issued drum-block editor state.');
  return project(state);
 }
-return Object.freeze({LIMITS,create,edit,exportProject});
+return Object.freeze({LIMITS,create,edit,exportProject,isIssuedState:s=>issued.has(s)});
 });

@@ -258,7 +258,7 @@ function renderPolyLanes() {
         <div class="row">
           <strong style="font-size:13px">${pl.name}</strong>
           <label class="control">Steps
-            <select onchange="changePolyLen(${idx}, this.value)">
+            <select title="Shortening trims tail steps; extending adds disabled steps." onchange="changePolyLen(${idx}, this.value)">
               ${[3,5,7,9,11,13,15].map(n => `<option value="${n}" ${pl.len === n ? 'selected' : ''}>${n}</option>`).join('')}
             </select>
           </label>
@@ -287,14 +287,16 @@ function renderPolyLanes() {
 
 window.changePolyLen = (idx, val) => {
   const newLen = Number(val);
+  if(!Number.isInteger(idx)||idx<0||idx>=POLY_LANES.length||![3,5,7,9,11,13,15].includes(newLen))return false;
   const pl = POLY_LANES[idx];
+  if(pl.len===newLen)return true;
   const nextSteps = Array(newLen).fill(0);
   for (let i = 0; i < Math.min(pl.steps.length, newLen); i++) nextSteps[i] = pl.steps[i];
-  nextSteps[0] = 1;
   pl.len = newLen;
   pl.steps = nextSteps;
   renderPolyLanes();
   renderMeters();
+  return true;
 };
 window.changePolySound = (idx, val) => { if(!Number.isInteger(idx)||idx<0||idx>=POLY_LANES.length||!['pluck','fm','chord','acidhigh','perc','local-sample'].includes(val))return false; POLY_LANES[idx].sound = val; renderPolyLanes(); return true; };
 window.togglePolyStep = (idx, s) => { POLY_LANES[idx].steps[s] = POLY_LANES[idx].steps[s] ? 0 : 1; renderPolyLanes(); renderMeters(); };

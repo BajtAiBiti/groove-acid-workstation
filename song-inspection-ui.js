@@ -24,12 +24,12 @@
     ++epoch;active?.abort();active=null;
   }
   function clearReport(){
-    report=null;analysisProject=null;root.GrooveTutorial?.clearInspection();root.GrooveReferenceMatchUI?.clearInspection();root.GrooveDrumBlocksUI?.clearInspection();selected.clear();page=0;$('results').hidden=true;
+    const previous=report;report=null;root.GrooveOneFile?.inspectionCleared(previous);analysisProject=null;root.GrooveTutorial?.clearInspection();root.GrooveReferenceMatchUI?.clearInspection();root.GrooveDrumBlocksUI?.clearInspection();selected.clear();page=0;$('results').hidden=true;
     $('observations').replaceChildren();$('progress').value=0;
     $('counts').textContent='';$('warning').textContent='';$('chapter').replaceChildren();renderArranger();sync();
   }
   function reset(){
-    abort();$('recording').value='';$('authorized').checked=false;
+    if(root.GrooveOneFile?.ownsTransport())root.GrooveOneFile.clear();abort();$('recording').value='';$('authorized').checked=false;
     $('filter').value='all';clearReport();status('Choose a file and confirm permission.');
   }
   function candidate(f,kind){return f.status==='observed'&&f[kind]?.status==='candidate';}
@@ -119,7 +119,7 @@
       status('Downloaded '+output.observations.length+' reviewed observations.');
     }catch(error){status(String(error?.message||'Export failed.'));}
   }
-  $('recording').addEventListener('change',()=>{abort();$('authorized').checked=false;clearReport();status(formatFor($('recording').files?.[0])?'Confirm permission for this file.':'Select a local .wav or .mp3 file.');});
+  $('recording').addEventListener('change',()=>{if(root.GrooveOneFile?.ownsTransport())root.GrooveOneFile.clear();abort();$('authorized').checked=false;clearReport();status(formatFor($('recording').files?.[0])?'Confirm permission for this file.':'Select a local .wav or .mp3 file.');});
   $('authorized').addEventListener('change',()=>{if(!$('authorized').checked){abort();clearReport();status('Permission confirmation cleared.');}sync();});
   $('analyze').addEventListener('click',analyze);
   $('cancel').addEventListener('click',()=>{abort();clearReport();status('Inspection cancelled.');});
@@ -130,7 +130,7 @@
   $('next').addEventListener('click',()=>{page++;render();});
   $('clearSelection').addEventListener('click',()=>{selected.clear();render();sync();});
   $('export').addEventListener('click',exportReview);
-  root.GrooveInspectionUI=Object.freeze({openChapter(index){if(!report||!$('authorized').checked||!report.chapters[index])return false;selectChapter(index);host.scrollIntoView?.({block:'start'});return true;}});
+  root.GrooveInspectionUI=Object.freeze({adoptOneFile(r){if(!api?.isIssuedReport?.(r))return false;abort();clearReport();$('recording').value='';$('authorized').checked=true;show(r);status('One-file inspection ready. Original clips use this same report.');sync();return true;},clearOneFile(r){if(report===r){abort();$('authorized').checked=false;clearReport();status('One-file source cleared.');}},openChapter(index){if(!report||!$('authorized').checked||!report.chapters[index])return false;selectChapter(index);host.scrollIntoView?.({block:'start'});return true;}});
   $('drums')?.addEventListener('click',()=>root.GrooveDrumBlocksUI?.open());
   $('compare')?.addEventListener('click',()=>root.GrooveReferenceMatchUI?.openWithInspection());
   $('auto-json')?.addEventListener('click',()=>{
