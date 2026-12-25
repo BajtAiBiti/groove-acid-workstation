@@ -232,6 +232,10 @@ try {
  assert.equal(await evalJs("document.querySelector('#ga-library-folder')?.hasAttribute('webkitdirectory')"),true);
  assert.equal(await evalJs("document.querySelector('#ga-library-index')?.disabled"),true);
  assert.equal(await evalJs("document.querySelector('#ga-library-results')?.children.length"),0);
+ assert.equal(await evalJs("document.querySelector('#ga-library-match')?.disabled"),true);
+ assert.equal(await evalJs("document.querySelector('#ga-library-reference')?.files.length"),0);
+ assert.equal(await evalJs("document.querySelector('#ga-db-match-source')?.disabled"),true);
+
  assert.equal(await evalJs('window.__gaAudioAttempts'),0);
  await click('[data-v4-bank-button="resources"]');
  // Learn panel exists; explicit navigation into an existing tab, no transport actions.
@@ -280,7 +284,7 @@ try {
  await click('#ga-one-clear-clips');assert.equal(await evalJs("!window.GrooveOneFile.ownsTransport()&&document.querySelector('#ga-db-editor').hidden&&window.__gaAudioAttempts===0"),true);
  await evalJs('window.OfflineAudioContext=window.__gaBlockedOffline');
  console.log('PASS one-file native picker and trusted authorization: one mock decode, automatic source grid, no audio');
- assert.equal(await evalJs("window.GrooveV4.getView().bank"),'studio');
+ assert.equal(await evalJs('window.GrooveV4.getView().bank'),'studio');
  await click('[data-v4-bank-button="song"]');
  await click('[data-v4-stage-button="match"]');
  assert.equal(await evalJs("document.querySelector('#ga-match-panel').open"),true);
@@ -331,6 +335,51 @@ try {
  assert(widths.grid>widths.gridWidth,'mobile step grid does not provide room for scrolling');
  assert.equal(await evalJs('window.__gaAudioAttempts'),0);
  console.log('PASS phone-sized Live dialog and scrollable drum grid');
+ // V4.4 wide-console acceptance: exercise real bank/stage buttons at each
+ // viewport. click() verifies elementFromPoint before trusted CDP input.
+ // Do not touch Play, sample sources, sequencer cells or audio parameters.
+ async function checkWideGeometry(label,desktop) {
+  const box=await evalJs("(()=>{const a=document.querySelector('.app'),b=document.body,r=a.getBoundingClientRect(),c=getComputedStyle(b);return {viewport:innerWidth,page:document.documentElement.scrollWidth,appWidth:r.width,available:b.clientWidth-parseFloat(c.paddingLeft)-parseFloat(c.paddingRight),left:r.left,right:r.right};})()");
+  assert(box.page<=box.viewport+2,'horizontal page overflow '+label+': '+JSON.stringify(box));
+  if(desktop) {
+   assert(Math.abs(box.appWidth-box.available)<=3,'wide app does not fill available desktop width '+label+': '+JSON.stringify(box));
+   assert(box.appWidth>=box.viewport-70,'desktop gutters unexpectedly wide '+label+': '+JSON.stringify(box));
+  }
+  assert.equal(await evalJs('window.__gaAudioAttempts'),0,'unexpected audio attempt '+label);
+  return box;
+ }
+ for(const [w,h,mobile] of [[1440,900,false],[1920,1080,false],[2560,1440,false],[320,740,true],[390,844,true]]) {
+  await dims(w,h,mobile);await sleep(100);
+  for(const bank of ['studio','mix','resources','song']) {
+   await click('[data-v4-bank-button="'+bank+'"]');
+   assert.equal(await evalJs('window.GrooveV4.getView().bank'),bank);
+   await checkWideGeometry(w+' '+bank,!mobile);
+   if(bank==='studio') {
+    await click('.tabs button[data-tab="drums"]');
+    const grid=await evalJs("(()=>{const e=document.getElementById('drumVoiceEditor'),g=document.getElementById('drumLanes'),er=e.getBoundingClientRect(),gr=g.getBoundingClientRect();return {editorLeft:er.left,editorRight:er.right,editorTop:er.top,gridLeft:gr.left,gridTop:gr.top,gridWidth:gr.width,gridScroll:g.scrollWidth,gridClient:g.clientWidth};})()");
+    assert(grid.gridWidth>0,'native drum grid hidden at '+w);
+    if(!mobile) {
+     assert(grid.editorRight<=grid.gridLeft+2&&Math.abs(grid.editorTop-grid.gridTop)<=8,'wide drum editor/grid not side-by-side '+w+': '+JSON.stringify(grid));
+    } else {
+     assert(grid.gridScroll>grid.gridClient,'nested mobile sequencer scroll missing '+w+': '+JSON.stringify(grid));
+    }
+    await checkWideGeometry(w+' Studio drums',!mobile);
+   }
+   if(bank==='song') {
+    for(const stage of ['import','inspect','match','drums']) {
+     await click('[data-v4-stage-button="'+stage+'"]');
+     assert.equal(await evalJs('window.GrooveV4.getView().stage'),stage);
+     await checkWideGeometry(w+' Song '+stage,!mobile);
+    }
+   }
+  }
+  console.log('PASS full-width bank/stage hit targets and no page overflow at '+w+'px; no audio');
+ }
+ // Restore the existing smoke test's phone-sized stopped Studio view.
+ await dims(390,844,true);
+ await click('[data-v4-bank-button="studio"]');
+ await click('.tabs button[data-tab="drums"]');
+ assert.equal(await evalJs('window.__gaAudioAttempts'),0);
  // Verify actual service-worker lifecycle and offline reload on localhost.
  await waitFor("navigator.serviceWorker.getRegistration().then(r=>Boolean(r&&r.active))",'offline install',20000);
  await send('Page.reload',{ignoreCache:false});

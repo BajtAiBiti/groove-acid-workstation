@@ -1,0 +1,363 @@
+/* V4.4 wide-console overlay — approved V4.3 UI, wider working surfaces only.
+   Load after all existing styles. Bank visibility, sticky offset, native state,
+   pointer handlers, dialogs and audio/engine code remain untouched. */
+.v4-shell-active {
+  --ga-wide-gutter:clamp(14px,1.25vw,24px);
+  --ga-wide-gap:clamp(10px,1vw,18px);
+  width:100%;
+  min-width:0;
+  padding-inline:var(--ga-wide-gutter);
+}
+/* Full usable viewport width, not 100vw (which includes scrollbar width).
+   Retain room for existing walnut side rails outside the chassis. */
+.v4-shell-active, .v4-shell-active .app,
+.v4-shell-active #workstation-console,
+.v4-shell-active #v4-song-workbench {
+  box-sizing:border-box;
+}
+.v4-shell-active .app {
+  width:100%;max-width:none;min-width:0;
+  margin-inline:0;gap:var(--ga-wide-gap);
+}
+.v4-shell-active .app > * {
+  min-width:0;max-width:100%;
+}
+.v4-shell-active #workstation-console,
+.v4-shell-active #v2-workspace,
+.v4-shell-active #grooveMixer,
+.v4-shell-active #fx-rack,
+.v4-shell-active #learn-mode,
+.v4-shell-active #ga-library-panel,
+.v4-shell-active #ga-library-match-panel,
+.v4-shell-active #v4-song-workbench,
+.v4-shell-active #v4-song-workbench > #ga-import-panel,
+.v4-shell-active #v4-song-workbench > #song-inspection,
+.v4-shell-active #v4-song-workbench > #ga-match-panel,
+.v4-shell-active #v4-song-workbench > #ga-drum-blocks {
+  width:100%;max-width:none;min-width:0;margin-inline:0;
+}
+.v4-shell-active .row,
+.v4-shell-active .control,
+.v4-shell-active .module-title,
+.v4-shell-active .rack-heading {
+  min-width:0;max-width:100%;
+}
+.v4-shell-active .row {flex-wrap:wrap;}
+.v4-shell-active select,
+.v4-shell-active input:not([type=checkbox]):not([type=radio]),
+.v4-shell-active textarea,
+.v4-shell-active canvas,
+.v4-shell-active img {
+  min-width:0;max-width:100%;
+}
+/* Inputs stay native and labels/readouts remain associated; wrapping rather
+   than clipping long file labels, preset names, or mixer status messages. */
+.v4-shell-active .app .control,
+.v4-shell-active .ga-library-row,
+.v4-shell-active #v4-song-workbench label {
+  overflow-wrap:anywhere;
+}
+.v4-shell-active .module-title h2,
+.v4-shell-active .rack-heading h2 {
+  font-size:clamp(22px,1.65vw,29px);line-height:1.2;
+}
+.v4-shell-active .app button,.v4-shell-active .app select,
+.v4-shell-active .app label,.v4-shell-active .app output {
+  font-size:15px!important;
+}
+/* Master transport: extra space improves reach and readability, but the
+   existing measured sticky header and drawers still control scrolling. */
+.v4-shell-active #workstation-console .transport {
+  min-width:0;max-width:100%;gap:8px;
+  align-items:center;
+}
+.v4-shell-active #playBtn {font-size:20px!important;min-height:48px;}
+.v4-shell-active #workstation-console .transport .control {
+  flex-wrap:wrap;min-width:0;max-width:100%;
+}
+.v4-shell-active #workstation-console .transport input[type=range] {
+  width:clamp(84px,8vw,150px);max-width:100%;
+}
+.v4-shell-active #workstation-tabs {
+  min-width:0;max-width:100%;overflow-x:auto;
+}
+.v4-shell-active #v4-bank-nav,
+.v4-shell-active #v2-command-center,
+.v4-shell-active .v2-cc-row {
+  min-width:0;max-width:100%;
+}
+.v4-shell-active #v2-command-center .v2-cc-grid {
+  grid-template-columns:repeat(auto-fit,minmax(min(100%,275px),1fr));
+}
+/* Keep the actual 16-step grids in their own scrollable lanes below the
+   tablet breakpoint. No page-level overflow:hidden masking. */
+.v4-shell-active #drumLanes,
+.v4-shell-active #bassGrid,
+.v4-shell-active .poly-lane .steps {
+  min-width:0;max-width:100%;overflow-x:auto;
+}
+.v4-shell-active #drumLanes .lane {
+  min-width:0;
+}
+.v4-shell-active #drumLanes .steps {
+  grid-template-columns:repeat(16,minmax(36px,1fr));
+}
+.v4-shell-active #drumLanes .lane-head {
+  min-width:0;max-width:100%;flex-wrap:wrap;
+}
+.v4-shell-active #drumLanes .lane-head > span:first-child {
+  overflow-wrap:anywhere;font-size:15px!important;
+}
+.v4-shell-active #drumLanes .lane-head select,
+.v4-shell-active #drumLanes .lane-head button {
+  max-width:100%;min-height:44px;
+}
+.v4-shell-active #drumLanes .step,
+.v4-shell-active #bassGrid .step {
+  min-height:44px;height:clamp(44px,3vw,60px);
+}
+.v4-shell-active #bassGrid {
+  grid-template-columns:repeat(16,minmax(44px,1fr));
+}
+.v4-shell-active #bassGrid .flag-btn {
+  min-height:36px;font-size:15px!important;
+}
+.v4-shell-active .v2-303-row {
+  grid-template-columns:repeat(auto-fit,minmax(min(100%,172px),1fr));
+}
+.v4-shell-active .v2-303-control {
+  min-width:0;min-height:0;
+}
+.v4-shell-active .v2-303-control > input[type=range] {
+  width:100%;min-height:36px;max-width:100%;
+}
+.v4-shell-active #polyLanes {
+  display:grid;gap:10px;min-width:0;
+  grid-template-columns:minmax(0,1fr);
+}
+.v4-shell-active #polyLanes > .poly-lane {
+  min-width:0;margin:0;
+}
+.v4-shell-active #polyLanes .step {
+  min-width:36px;min-height:44px;
+}
+/* Original mixer strips get real responsive width rather than many cramped
+   cards. Inline display grid is retained; only its column sizing changes. */
+.v4-shell-active #grooveMixer > div:has(> .ga-mixer-channel) {
+  grid-template-columns:repeat(auto-fit,minmax(min(100%,180px),1fr))!important;
+  gap:10px!important;min-width:0;
+}
+.v4-shell-active #grooveMixer .ga-mixer-channel {
+  min-width:0;gap:7px!important;padding:10px!important;
+}
+.v4-shell-active #grooveMixer .ga-mixer-channel .control {
+  display:flex;flex-wrap:wrap;align-items:center;
+  gap:5px 8px;min-width:0;max-width:100%;
+}
+.v4-shell-active #grooveMixer .ga-mixer-channel input[type=range] {
+  flex:1 1 88px;width:88px!important;min-width:60px;max-width:100%;
+  min-height:36px;
+}
+.v4-shell-active #grooveMixer .ga-mixer-channel .control > span:last-child {
+  flex:0 1 auto;min-width:0;overflow-wrap:anywhere;
+}
+.v4-shell-active #grooveMixer .ga-mixer-channel > .row {justify-content:space-between;}
+.v4-shell-active #grooveMixer .ga-mixer-channel button {min-height:44px;}
+/* More room for source-backed workflow and library while keeping original
+   form order, authorization labels, status and hidden result states. */
+.v4-shell-active #ga-import-panel .ga-import-files {
+  display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,255px),1fr));gap:10px;
+}
+.v4-shell-active #ga-import-panel .ga-import-files > label {
+  margin:0;min-width:0;
+}
+.v4-shell-active #ga-inspect-observations,
+.v4-shell-active #ga-library-results,
+.v4-shell-active #ga-library-match-results,
+.v4-shell-active #ga-match-chapters {
+  display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,280px),1fr));gap:10px;
+  min-width:0;
+}
+.v4-shell-active #ga-inspect-observations > .window,
+.v4-shell-active #ga-library-results > .ga-library-row,
+.v4-shell-active #ga-library-match-results > .ga-library-row,
+.v4-shell-active #ga-match-chapters > details {
+  min-width:0;margin:0;overflow-wrap:anywhere;
+}
+.v4-shell-active #ga-library-results .ga-library-row p {
+  font-size:15px;
+}
+.v4-shell-active #ga-library-panel input[type=search] {
+  width:min(100%,360px);
+}
+.v4-shell-active #ga-one-grid {
+  grid-template-columns:repeat(8,minmax(0,1fr));
+}
+.v4-shell-active #ga-db-grid .ga-db-lane {
+  min-width:0;
+}
+/* Preserve scrollability of the original source-step grids, not the page. */
+.v4-shell-active .ga-db-scroll {
+  min-width:0;max-width:100%;overflow-x:auto;
+}
+/* Desktop: group actual header controls into a low-profile rack.
+   No CSS order hacks; visual left-to-right order follows original DOM. */
+@media(min-width:1400px) {
+  .v4-shell-active #workstation-console {
+    display:grid;
+    grid-template-columns:minmax(350px,1.16fr) minmax(110px,auto) minmax(0,2.45fr);
+    gap:10px;align-items:start;
+  }
+  .v4-shell-active #workstation-console > .machine-brand {
+    grid-column:1;grid-row:auto;
+    min-width:0;flex-wrap:wrap;
+    padding:7px 10px;
+  }
+  .v4-shell-active #workstation-console > .v2-mode-bar {
+    grid-column:2;align-self:center;justify-content:center;min-width:0;
+  }
+  .v4-shell-active #workstation-console > #v4-bank-nav {
+    grid-column:3;align-self:center;
+  }
+  .v4-shell-active #workstation-console > .transport,
+  .v4-shell-active #workstation-console > #v2-command-center,
+  .v4-shell-active #workstation-console > #workstation-tabs,
+  .v4-shell-active #workstation-console > .machine-jumps {
+    grid-column:1/-1;
+  }
+  .v4-shell-active .machine-brand-main {
+    min-width:0;gap:10px;flex:1 1 230px;
+  }
+  .v4-shell-active .machine-brand h1 {
+    font-size:clamp(25px,1.7vw,34px);
+  }
+  .v4-shell-active .machine-plate {
+    min-width:0;max-width:100%;
+  }
+  .v4-shell-active #v4-bank-nav {
+    gap:7px;padding:8px;
+  }
+  .v4-shell-active #v4-bank-nav button {
+    flex:0 1 auto;
+  }
+  .v4-shell-active #v4-bank-status {
+    flex:1 1 155px;text-align:right;
+  }
+  /* Drum sound editor as a real left hand panel; 16-step matrix receives
+     remaining width. Direct tutorial/help siblings stay full-width. */
+  .v4-shell-active #tab-drums:not(.hidden):not(.v4-bank-hidden) {
+    display:grid;grid-template-columns:minmax(270px,.72fr) minmax(0,2.45fr);
+    gap:12px;align-items:start;
+  }
+  .v4-shell-active #tab-drums > * {
+    grid-column:1/-1;min-width:0;
+  }
+  .v4-shell-active #tab-drums > #drumVoiceEditor {
+    grid-column:1;grid-row:3;align-self:start;margin:0;
+  }
+  .v4-shell-active #tab-drums > #drumLanes {
+    grid-column:2;grid-row:3;align-self:start;
+  }
+  .v4-shell-active #drumVoiceEditor .row {
+    display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-items:start;gap:8px;
+  }
+  .v4-shell-active #drumVoiceEditor .control {
+    display:flex;flex-wrap:wrap;align-items:center;min-width:0;max-width:100%;
+    font-size:15px!important;
+  }
+  .v4-shell-active #drumVoiceEditor .control select {
+    flex:1 1 100%;max-width:100%;min-height:44px;
+  }
+  .v4-shell-active #drumVoiceEditor .control input[type=range] {
+    flex:1 1 78px;width:78px;max-width:100%;min-height:36px;
+  }
+  .v4-shell-active #drumVoiceEditor button {
+    min-width:0;white-space:normal;overflow-wrap:anywhere;min-height:44px;
+  }
+  .v4-shell-active #drumLanes .lane {
+    grid-template-columns:minmax(190px,16%) minmax(0,1fr);gap:8px;
+  }
+  .v4-shell-active #tab-acid .v2-303-row {
+    grid-template-columns:repeat(auto-fit,minmax(min(100%,158px),1fr));
+  }
+  .v4-shell-active #tab-acid > .row,
+  .v4-shell-active #tab-poly > .row {
+    gap:12px;
+  }
+  .v4-shell-active #polyLanes {
+    grid-template-columns:repeat(2,minmax(0,1fr));
+  }
+  .v4-shell-active #polyLanes > .poly-lane:last-child:nth-child(odd) {
+    grid-column:1/-1;
+  }
+  .v4-shell-active #fx-rack {
+    grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;
+  }
+  .v4-shell-active #v4-sound-library {
+    width:min(92%,980px);max-width:92%;
+  }
+  .v4-shell-active #v4-sound-library .v4-sound-options,
+  .v4-shell-active #v4-sound-library .v4-sound-ranges {
+    grid-template-columns:repeat(auto-fit,minmax(min(100%,235px),1fr));
+  }
+}
+@media(min-width:1900px){
+  .v4-shell-active #polyLanes {
+    grid-template-columns:repeat(3,minmax(0,1fr));
+  }
+  .v4-shell-active #polyLanes > .poly-lane:last-child:nth-child(odd) {grid-column:auto;}
+  .v4-shell-active #fx-rack {
+    grid-template-columns:repeat(3,minmax(0,1fr));
+  }
+  .v4-shell-active #grooveMixer > div:has(> .ga-mixer-channel) {
+    grid-template-columns:repeat(auto-fit,minmax(min(100%,178px),1fr))!important;
+  }
+}
+@media(max-width:1100px){
+  /* The step rack remains independently horizontally scrollable, as in V4.3. */
+  .v4-shell-active #drumLanes .lane {
+    min-width:875px;
+    grid-template-columns:180px minmax(0,1fr);
+  }
+}
+@media(max-width:760px){
+  .v4-shell-active {--ga-wide-gutter:7px;--ga-wide-gap:10px;}
+  .v4-shell-active .app {gap:10px;}
+  .v4-shell-active #workstation-console .transport {gap:5px;}
+  .v4-shell-active #workstation-console .transport input[type=range] {
+    width:clamp(64px,18vw,100px);
+  }
+  .v4-shell-active #v2-command-center .v2-cc-grid,
+  .v4-shell-active #polyLanes,
+  .v4-shell-active #ga-inspect-observations,
+  .v4-shell-active #ga-library-results,
+  .v4-shell-active #ga-library-match-results,
+  .v4-shell-active #ga-match-chapters,
+  .v4-shell-active #ga-import-panel .ga-import-files {
+    grid-template-columns:minmax(0,1fr);
+  }
+  .v4-shell-active #drumLanes .lane {
+    min-width:930px;
+    grid-template-columns:160px minmax(0,1fr);
+  }
+  .v4-shell-active #drumLanes .steps {
+    grid-template-columns:repeat(16,minmax(44px,1fr));
+  }
+  .v4-shell-active #bassGrid .flag-btn,
+  .v4-shell-active #grooveMixer .ga-mixer-channel input[type=range],
+  .v4-shell-active .v2-303-control > input[type=range] {
+    min-height:44px;
+  }
+  .v4-shell-active #ga-one-grid {
+    grid-template-columns:repeat(4,minmax(0,1fr));
+  }
+}
+@media(max-width:390px){
+  .v4-shell-active #grooveMixer > div:has(> .ga-mixer-channel) {
+    grid-template-columns:minmax(0,1fr)!important;
+  }
+  .v4-shell-active #v4-song-workbench,
+  .v4-shell-active #ga-library-panel {
+    padding:8px;
+  }
+}

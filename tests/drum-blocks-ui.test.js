@@ -1,9 +1,9 @@
 'use strict';
 const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm');
 const source=fs.readFileSync(__dirname+'/../drum-blocks-ui.js','utf8');
-test('Drum Blocks authorized build, candidate select/edit/restore/export, revocation (inert)',()=>{
+test('Drum Blocks authorized build, candidate select/edit/restore/export, revocation (inert)',async()=>{
  class El{constructor(tag){this.tagName=tag;this.children=[];this.events={};this.attrs={};this.dataset={};this.value='';this.disabled=false;this.hidden=false;}append(...xs){xs.forEach(x=>this.appendChild(x))}appendChild(x){this.children.push(x);return x}replaceChildren(...xs){this.children=xs}setAttribute(k,v){this.attrs[k]=v}addEventListener(k,f){this.events[k]=f}emit(t,trusted=true){return this.events[t]?.({isTrusted:trusted,stopPropagation(){}})}click(){this.clicked=true}remove(){}}
- const ids='inspect build source bpm offset status editor prev page next block-jump go-block bars grid cell events unplaced detail original current dest move mute unmute exclude restore export'.split(' ');
+ const ids='inspect build source bpm offset status editor prev page next block-jump go-block bars grid cell events unplaced detail original current dest move mute unmute exclude restore export match-source'.split(' ');
  const el=Object.fromEntries(ids.map(id=>[id,new El(id)]));const body=new El('body'),panel=new El('details'),bpm=new El('input');bpm.value='135';el.bpm.value='122';el.offset.value='0';
  const issued=new WeakSet();let creates=0,edits=0,exports=0,blob=null;const evidence={id:'frame-7',sourceFrame:7,start:.41,end:.6,label:'low transient',confidence:.55,originalStep:0,step:0,status:'included'};
  const make=event=>({grid:{stepCount:80},events:[event],blocks:[{firstStep:0,stepEnd:64,start:0,end:8,cells:Array.from({length:64},(_,step)=>({step,status:'unknown'}))},{firstStep:64,stepEnd:80,start:8,end:10,cells:Array.from({length:16},(_,i)=>({step:i+64,status:'unknown'}))}],unplacedEventIds:[]});
@@ -18,4 +18,9 @@ test('Drum Blocks authorized build, candidate select/edit/restore/export, revoca
  const blank=el.grid.children.find(n=>n.attrs['aria-label']?.includes('unknown, not silence'));blank.emit('click');assert.equal(el.detail.hidden,true);assert.equal(el.dest.value,'');el.move.emit('click');assert.equal(edits,4);
  el.export.emit('click');assert.equal(exports,1);assert.match(blob,/frame-7/);el.next.emit('click');assert.match(el.page.textContent,/Block 2/);assert.equal(el.grid.children.filter(n=>n.tagName==='button').length,48);
  env.GrooveDrumBlocksUI.clearInspection();assert.equal(el.editor.hidden,true);assert.equal(el.original.textContent,'');assert.equal(el.export.disabled,true);el.export.emit('click');assert.equal(exports,1);
+ let selected=0,adopted=0;const ref={descriptor:{status:'unknown'},sourceKind:'mixed'};env.GrooveOneFile={gridChanged(){},describeEvent:async id=>{assert.equal(id,evidence.id);selected++;return ref;}};env.GrooveSampleInventoryUI={useOneFileReference:x=>{assert.equal(x,ref);adopted++;return true;}};
+ env.GrooveDrumBlocksUI.buildOneFile(report,135,'mix');const sourceHit=el.grid.children.find(n=>n.attrs['aria-label']?.includes('1 candidates'));assert.ok(sourceHit,el.status.textContent);sourceHit.emit('click');assert.equal(el['match-source'].disabled,false);
+ el['match-source'].emit('click',false);assert.equal(selected,0);el['match-source'].emit('click');await new Promise(r=>setImmediate(r));assert.equal(selected,1);assert.equal(adopted,1);
+ let finish;env.GrooveOneFile.describeEvent=()=>new Promise(r=>finish=r);el['match-source'].emit('click');
+ const empty=el.grid.children.find(n=>n.attrs['aria-label']?.includes('unknown, not silence'));empty.emit('click');finish(ref);await new Promise(r=>setImmediate(r));assert.equal(adopted,1);
 });
