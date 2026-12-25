@@ -200,31 +200,8 @@
 .v4-shell-active .ga-db-scroll {
   min-width:0;max-width:100%;overflow-x:auto;
 }
-/* Desktop: group actual header controls into a low-profile rack.
-   No CSS order hacks; visual left-to-right order follows original DOM. */
+/* Desktop instruments: preserve the V4.3 masthead layout and native drawer hit targets. */
 @media(min-width:1400px) {
-  .v4-shell-active #workstation-console {
-    display:grid;
-    grid-template-columns:minmax(350px,1.16fr) minmax(110px,auto) minmax(0,2.45fr);
-    gap:10px;align-items:start;
-  }
-  .v4-shell-active #workstation-console > .machine-brand {
-    grid-column:1;grid-row:auto;
-    min-width:0;flex-wrap:wrap;
-    padding:7px 10px;
-  }
-  .v4-shell-active #workstation-console > .v2-mode-bar {
-    grid-column:2;align-self:center;justify-content:center;min-width:0;
-  }
-  .v4-shell-active #workstation-console > #v4-bank-nav {
-    grid-column:3;align-self:center;
-  }
-  .v4-shell-active #workstation-console > .transport,
-  .v4-shell-active #workstation-console > #v2-command-center,
-  .v4-shell-active #workstation-console > #workstation-tabs,
-  .v4-shell-active #workstation-console > .machine-jumps {
-    grid-column:1/-1;
-  }
   .v4-shell-active .machine-brand-main {
     min-width:0;gap:10px;flex:1 1 230px;
   }
@@ -233,15 +210,6 @@
   }
   .v4-shell-active .machine-plate {
     min-width:0;max-width:100%;
-  }
-  .v4-shell-active #v4-bank-nav {
-    gap:7px;padding:8px;
-  }
-  .v4-shell-active #v4-bank-nav button {
-    flex:0 1 auto;
-  }
-  .v4-shell-active #v4-bank-status {
-    flex:1 1 155px;text-align:right;
   }
   /* Drum sound editor as a real left hand panel; 16-step matrix receives
      remaining width. Direct tutorial/help siblings stay full-width. */

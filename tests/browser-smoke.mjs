@@ -143,10 +143,14 @@ try {
  assert.notEqual(afterBpm,beforeBpm,'rotary drag did not update native BPM range; trace '+JSON.stringify(await evalJs('window.__gaRotaryTrace')));
  assert.equal(await evalJs("document.querySelector('#v2-live-slot #mobile-live-open')!==null"),true,'Live mode button missing');
  console.log('PASS V2 functional rotary, native range and direct Live mode entry');
- await click('#v4-controls-toggle');
+ await evalJs("(()=>{window.__gaControlsTrace=[];for(const type of ['pointerdown','pointerup','click'])window.addEventListener(type,ev=>{if(window.__gaControlsTrace.length<12)window.__gaControlsTrace.push({type:ev.type,tag:ev.target.tagName,id:ev.target.id,control:!!ev.target.closest?.('#v4-controls-toggle'),trusted:ev.isTrusted,x:ev.clientX,y:ev.clientY,expanded:document.getElementById('v4-controls-toggle')?.getAttribute('aria-expanded')});},{capture:true,passive:true});})()");
+ const ccClickPoint=await click('#v4-controls-toggle');
+ const ccTrace=await evalJs('window.__gaControlsTrace');
+ console.log('Controls trusted pointer trace',JSON.stringify({point:ccClickPoint,events:ccTrace}));
  const ccState=await evalJs("(()=>{const b=document.getElementById('v4-controls-toggle'),p=document.getElementById('v2-command-center'),h=document.getElementById('workstation-console');return {expanded:b?.getAttribute('aria-expanded'),panelClass:p?.className,panelDisplay:getComputedStyle(p).display,panelRects:p.getClientRects().length,headerClass:h?.className,view:window.GrooveV4.getView(),matches:[...p.querySelectorAll('input[aria-label=Tempo]')].map(e=>({disabled:e.disabled,rects:e.getClientRects().length,rowHidden:e.closest('.v2-cc-row')?.hidden,rowClass:e.closest('.v2-cc-row')?.className,parents:[e,e.parentElement,p,p.parentElement].map(x=>({id:x.id,cls:x.className,display:getComputedStyle(x).display}))})),bpmDisabled:document.getElementById('bpm').disabled,group:p.querySelector('.v2-cc-group[aria-pressed=true]')?.textContent};})()");
  console.log('CC after toggle',JSON.stringify(ccState));
- assert.equal(ccState.expanded,'true','Controls did not open');
+ assert.equal(ccState.expanded,'true','Controls did not open; pointer trace '+JSON.stringify(ccTrace));
+ assert.ok(ccTrace.some(e=>e.type==='click'&&e.control&&e.trusted),'No trusted Controls click event; pointer trace '+JSON.stringify(ccTrace));
  assert.equal(ccState.panelRects>0,true,'Controls drawer hidden');
  assert.equal(ccState.matches.filter(x=>x.rects&&!x.disabled).length,1,'Expected one visible native Tempo proxy');
  await waitFor("document.querySelectorAll('#v2-command-center input[data-cc-proxy]').length>30",'command centre discovers native controls');
