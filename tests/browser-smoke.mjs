@@ -280,6 +280,8 @@ try {
  await click('#ga-one-clear-clips');assert.equal(await evalJs("!window.GrooveOneFile.ownsTransport()&&document.querySelector('#ga-db-editor').hidden&&window.__gaAudioAttempts===0"),true);
  await evalJs('window.OfflineAudioContext=window.__gaBlockedOffline');
  console.log('PASS one-file native picker and trusted authorization: one mock decode, automatic source grid, no audio');
+ assert.equal(await evalJs("window.GrooveV4.getView().bank"),'studio');
+ await click('[data-v4-bank-button="song"]');
  await click('[data-v4-stage-button="match"]');
  assert.equal(await evalJs("document.querySelector('#ga-match-panel').open"),true);
  assert.equal(await evalJs("document.querySelector('#ga-match-analyze').disabled"),true);
